@@ -3269,3 +3269,140 @@ body { background: var(--bg); }
   .foot-valley { flex-direction: column; gap: 10px; padding-top: 22px; }
 }
 .foot-legal.below { display: none; }
+
+/* ==========================================================================
+   Home: the Today card. Who you're becoming → your goal → today's step.
+   ========================================================================== */
+
+.today-card {
+  background:
+    radial-gradient(70% 80% at 0% 0%, rgba(139, 63, 224, 0.3), transparent 70%) padding-box,
+    radial-gradient(90% 55% at 50% -14%, rgba(139, 63, 224, 0.22), transparent 70%) padding-box,
+    linear-gradient(var(--ink), var(--ink)) padding-box,
+    linear-gradient(180deg, rgba(220, 190, 255, 0.7), rgba(110, 88, 140, 0.18) 50%, rgba(165, 125, 215, 0.35)) border-box;
+}
+.today-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 24px;
+  margin-bottom: 18px;
+}
+.today-kicker {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--secondary);
+}
+.today-head h2 { font-size: clamp(20px, 2.2vw, 24px); line-height: 1.25; max-width: 30ch; }
+.today-card.all-done .today-head h2 { color: #bbf7d0; }
+
+.today-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.today-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(228, 217, 247, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(190, 150, 240, 0.2);
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.today-stat b { color: var(--text); font-weight: 600; }
+.today-stat.ts-flame svg { color: #fb923c; }
+.today-stat.ts-xp b { color: #fcd34d; }
+
+/* the chain: three steps joined by a line, from far away (top) to today (bottom) */
+.ascent-chain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.chain-step { position: relative; padding-left: 30px; min-width: 0; }
+.chain-step::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 16px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(190, 150, 240, 0.45);
+  box-shadow: 0 0 0 4px rgba(139, 63, 224, 0.14);
+}
+.chain-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 10.5px;
+  top: 30px;
+  bottom: -14px;
+  width: 1px;
+  background: linear-gradient(180deg, rgba(190, 150, 240, 0.5), rgba(190, 150, 240, 0.15));
+}
+.chain-step.vision::before { background: #e9d5ff; box-shadow: 0 0 12px rgba(233, 213, 255, 0.7), 0 0 0 4px rgba(139, 63, 224, 0.14); }
+.chain-step.habits::before { top: 6px; background: var(--secondary); box-shadow: 0 0 14px rgba(167, 139, 250, 0.8), 0 0 0 4px rgba(139, 63, 224, 0.2); }
+.chain-step .future-chip,
+.chain-step .main-goal { margin: 0; }
+.chain-label {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.chain-step.habits .items { margin-top: 0; }
+.main-goal.empty { text-decoration: none; color: inherit; }
+.main-goal.empty:hover { background: rgba(139, 63, 224, 0.2); }
+
+/* notices above the chain */
+.today-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.today-notice > svg { flex-shrink: 0; margin-top: 2px; }
+.today-notice p { margin: 0; }
+.today-notice.fresh { background: rgba(34, 197, 94, 0.08); box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.3); }
+.today-notice.fresh > svg { color: #4ade80; }
+.today-notice.miss { background: rgba(245, 158, 11, 0.08); box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.32); }
+.today-notice.miss > svg { color: #fbbf24; }
+.today-notice-body { flex: 1; min-width: 0; }
+.today-notice-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.today-notice-actions .redeem-btn { display: inline-flex; align-items: center; gap: 6px; }
+.today-notice-x {
+  flex-shrink: 0;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+}
+.today-notice-x:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+
+/* phones: drop the chain's rail so the habit row gets the full width */
+@media (max-width: 640px) {
+  .today-card { padding: 18px 14px; }
+  .today-head { align-items: flex-start; margin-bottom: 14px; }
+  .today-stat { padding: 5px 10px; font-size: 12px; }
+  .chain-step { padding-left: 0; }
+  .chain-step::before,
+  .chain-step:not(:last-child)::after { display: none; }
+  .chain-step .future-chip,
+  .chain-step .main-goal { border-radius: 16px; }
+  .today-card .item { gap: 10px; padding: 10px; }
+  .today-card .item-title { white-space: normal; }
+  .today-card .item-meta { flex-wrap: wrap; gap: 2px 10px; }
+  .today-card .item-meta > span { white-space: nowrap; }
+  .today-card .xp-chip { padding: 3px 7px; font-size: 11px; }
+}

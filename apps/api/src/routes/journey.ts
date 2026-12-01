@@ -3,7 +3,7 @@ import { Router } from "express";
 import { requireAuth } from "../auth/requireAuth.js";
 import { pool, tx } from "../db/pool.js";
 import { HttpError, clientId, date, localToday, param, text } from "../http.js";
-import { evaluate, isActiveOn, loadJourney } from "../journey/data.js";
+import { evaluate, isActiveOn, loadJourney, rollForwardUnstarted } from "../journey/data.js";
 
 const GOAL_KINDS = ["course", "streak", "position", "milestone"];
 const ICON_RE = /^[a-z0-9-]{1,24}$/;
@@ -52,7 +52,11 @@ journeyRouter.use(requireAuth);
 // ---------- the whole journey ----------
 
 journeyRouter.get("/journey", async (req, res) => {
-  res.json(await loadJourney(req.user!.sub));
+  const userId = req.user!.sub;
+  const movedFrom = await rollForwardUnstarted(userId, localToday(req));
+  const journey = await loadJourney(userId);
+  // tells the app once that Day 1 moved, so it can say why
+  res.json(movedFrom ? { ...journey, dayOneMovedFrom: movedFrom } : journey);
 });
 
 /** Onboarding: birthday, the first goal and the starting habits. Day 1 is today or tomorrow. */

@@ -3,14 +3,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { GoalsList, HabitsList, LockedFeature, TasksList } from "../components/DayPlan";
 import { JourneyLine } from "../components/JourneyLine";
 import { EvolutionCard, LevelsModal } from "../components/Levels";
-import { Crown, Flame, Lock, Moon, PenLine, Sparkles, Sprout, Target, Trophy } from "lucide-react";
+import { Crown, Lock, Moon, PenLine, Sparkles, Sprout, Target } from "lucide-react";
 import { DatePicker } from "../components/DatePicker";
 import { FutureChip } from "../components/FutureYou";
 import { GOAL_ICON_SET } from "../components/Icons";
 import { LifeLine } from "../components/LifeLine";
 import { StatsChart } from "../components/StatsChart";
-import { WeekStrip } from "../components/WeekStrip";
-import { ageOn, daysBetween, formatLong, todayISO } from "../lib/dates";
+import { DayOneMoved, MissedYesterday, NoGoal, TodayCard } from "../components/TodayCard";
+import { addDays, ageOn, daysBetween, formatLong, todayISO } from "../lib/dates";
 import type { Future } from "../lib/journey";
 import { useJourney } from "../lib/journey";
 import { HABIT_ICONS, activeHabits, dayStats, habitSlotsFor, type Goal, type Habit } from "../lib/progress";
@@ -24,11 +24,12 @@ export function Home({ start, name }: { start: string; name: string }) {
   const { habits, tasks, goals, redeems, habitLog: log } = data;
   const { birthday, startSlots } = data.profile;
   const [editing, setEditing] = useState(false);
-  const [selected, setSelected] = useState(today);
   const [showLevels, setShowLevels] = useState(false);
+  const [movedSeen, setMovedSeen] = useState(false);
   const [range, setRange] = useState<(typeof RANGES)[number]>(7);
-  const habitsRef = useRef<HTMLElement>(null);
+  const todayRef = useRef<HTMLElement>(null);
   const mainGoal = goals.find((g) => g.main && !g.achievedAt);
+  const age = birthday ? ageOn(birthday, today) : null;
 
   const journeyDay = daysBetween(start, today) + 1;
 
@@ -38,9 +39,8 @@ export function Home({ start, name }: { start: string; name: string }) {
     [start, today, habits, log, tasks, goals, redeems],
   );
   const series = state.days;
-  const selRecord: DayRecord | undefined = series[daysBetween(start, selected)];
-  const sel = selRecord ?? { ...dayStats(selected, habits, tasks, log), xp: 0 };
-  const streak = activeStreak(series);
+  const todayRecord: DayRecord | undefined = series[series.length - 1]?.date === today ? series[series.length - 1] : undefined;
+  const todayStats = todayRecord ?? { ...dayStats(today, habits, tasks, log), xp: 0 };
   const recent = series.slice(-7).map((s) => s.score);
   const momentum = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0;
   const { unlocks } = state;
@@ -61,11 +61,13 @@ export function Home({ start, name }: { start: string; name: string }) {
     };
   }, [series, effectiveRange]);
 
-  // ---- mutations: habits are checked on the day; the past is repaired with Second Chance ----
-  const mode: "today" | "past" | "future" = selected === today ? "today" : selected < today ? "past" : "future";
-
+  // ---- habits are checked off on the day; a missed yesterday can be repaired (never miss twice) ----
   const toggleHabit = actions.toggleHabit;
-  const redeem = (habitId: string) => actions.redeem(habitId, selected);
+  const yesterday = addDays(today, -1);
+  const missedOn = (day: string) =>
+    day < start ? [] : activeHabits(habits, day).filter((h) => !(log[day] ?? []).includes(h.id) && !(state.redeemed[day] ?? []).includes(h.id));
+  const missedYesterday = missedOn(yesterday);
+  const missedInARow = missedYesterday.length > 0 && missedOn(addDays(today, -2)).length > 0;
 
   const todaysHabits = activeHabits(habits, today);
   const habitSlots = habitSlotsFor(unlocks.habitSlots, habits, start, startSlots);
@@ -82,18 +84,26 @@ export function Home({ start, name }: { start: string; name: string }) {
     if (h) actions.updateHabit(id, { icon: HABIT_ICONS[(HABIT_ICONS.indexOf(h.icon) + 1) % HABIT_ICONS.length] });
   };
 
-  const addTask = (title: string) => actions.addTask(title, selected);
+  const addTask = (title: string) => actions.addTask(title, today);
   const { toggleTask, deleteTask } = actions;
 
   const addGoal = (title: string) => actions.addGoal(title);
   const { achieveGoal, undoGoal, deleteGoal } = actions;
 
-  const selectedLabel =
-    selected === today
-      ? "Today’s Overview"
-      : new Date(selected + "T00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
-  const pct = Math.round(sel.score * 100);
-  const daysBack = daysBetween(selected, today);
+  const doneToday = new Set(log[today] ?? []);
+  const notice =
+    data.dayOneMovedFrom && !movedSeen ? (
+      <DayOneMoved onClose={() => setMovedSeen(true)} />
+    ) : missedYesterday.length > 0 ? (
+      <MissedYesterday
+        missed={missedYesterday}
+        doneToday={doneToday}
+        chancesLeft={state.secondChancesLeft}
+        inARow={missedInARow}
+        onRepair={(id) => actions.redeem(id, yesterday)}
+      />
+    ) : null;
+
   const nextSlotAt = levelFor((u) => u.habitSlots > habitSlots);
   const tasksAt = levelFor((u) => u.tasks) ?? 10;
   const goalsAt = levelFor((u) => u.goals) ?? 20;
@@ -107,13 +117,6 @@ export function Home({ start, name }: { start: string; name: string }) {
           Hey{firstName ? ", " : " "}
           <span className="gradient-text">{firstName || "there"}</span>.
         </h1>
-        <FutureChip future={data.profile.future} age={birthday ? ageOn(birthday, today) : null} />
-        {mainGoal && (
-          <MainGoal
-            goal={mainGoal}
-            onRename={(title) => actions.renameGoal(mainGoal.id, title)}
-          />
-        )}
       </header>
 
       {toast && (
@@ -122,121 +125,37 @@ export function Home({ start, name }: { start: string; name: string }) {
         </div>
       )}
 
-      {!birthday || editing ? (
-        <BirthdayForm
-          initial={birthday}
-          today={today}
-          onCancel={birthday ? () => setEditing(false) : undefined}
-          onSave={(d) => {
-            actions.setBirthday(d);
-            setEditing(false);
-          }}
-        />
-      ) : (
-        <LifeCard
-          birthday={birthday}
-          today={today}
-          start={start}
-          days={series}
-          journeyDay={journeyDay}
-          habitName={(id) => habits.find((h) => h.id === id)?.name ?? "Habit"}
-          future={data.profile.future}
-          onEdit={() => setEditing(true)}
-        />
-      )}
-
       <div className="dash">
         <div className="dash-main">
-          {/* ---- Today's overview ---- */}
-          <section className="card">
-            <div className="card-head">
-              <h2 className="title-icon">
-                <span className="ti violet" aria-hidden="true">
-                  <CalendarIcon />
-                </span>
-                {selectedLabel}
-              </h2>
-              <span className="complete-chip">
-                {pct}% Complete
-                <Ring value={sel.score} />
-              </span>
-            </div>
-
-            <div className="overview">
-              <div className="ov">
-                <span className="ov-icon green">✓</span>
-                <div>
-                  <strong>{sel.done}</strong>
-                  <span>of {sel.total} done</span>
-                </div>
-              </div>
-              <div className="ov">
-                <span className="ov-icon flame">
-                  <Flame size={22} aria-hidden="true" />
-                </span>
-                <div>
-                  <strong>{streak}</strong>
-                  <span>Day streak</span>
-                </div>
-              </div>
-              <div className="ov">
-                <span className="ov-icon gold">
-                  <Trophy size={21} aria-hidden="true" />
-                </span>
-                <div>
-                  <strong>+{sel.xp}</strong>
-                  <span>XP {selected === today ? "today" : "this day"}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="progress big" aria-hidden="true">
-              <div className="progress-fill" style={{ width: `${pct}%` }} />
-            </div>
-
-            <WeekStrip
-              today={today}
-              journeyStart={start}
-              selected={selected}
-              onSelect={setSelected}
-              scoreFor={(d) => dayStats(d, habits, tasks, log).score}
-            />
-          </section>
-
-          {/* ---- Habits ---- */}
-          <section className="card" ref={habitsRef}>
-            <div className="card-head">
-              <h2 className="title-icon">
-                <span className="ti violet" aria-hidden="true">
-                  <PulseIcon />
-                </span>
-                Habits
-              </h2>
-              <span className="muted small">
-                {unlocks.secondChances > 0 ? `↺ ${state.secondChancesLeft}/${unlocks.secondChances} Second Chance left · ` : ""}
-                Every day ·{" "}
-                <a className="card-link" href="#/plan">
-                  Manage
-                </a>
-              </span>
-            </div>
+          {/* ---- Today: who you're becoming, your goal, today's habit ---- */}
+          <TodayCard
+            ref={todayRef}
+            journeyDay={journeyDay}
+            done={todayStats.done}
+            total={todayStats.total}
+            streak={Math.max(0, ...todaysHabits.map((h) => state.habits[h.id]?.streak ?? 0))}
+            xpToday={todayStats.xp}
+            notice={notice}
+            vision={<FutureChip future={data.profile.future} age={age} />}
+            goal={mainGoal ? <MainGoal goal={mainGoal} onRename={(title) => actions.renameGoal(mainGoal.id, title)} /> : <NoGoal />}
+          >
             <HabitsList
-              mode={mode}
-              habits={activeHabits(habits, selected)}
-              checked={new Set(log[selected] ?? [])}
-              redeemed={new Set(state.redeemed[selected] ?? [])}
+              mode="today"
+              habits={todaysHabits}
+              checked={doneToday}
+              redeemed={new Set(state.redeemed[today] ?? [])}
               progress={state.habits}
-              doneToday={new Set(log[today] ?? [])}
+              doneToday={doneToday}
               secondChancesLeft={state.secondChancesLeft}
-              canRedeemDay={unlocks.secondChances > 0 && daysBack >= 1 && daysBack <= 2 && selected >= start}
+              canRedeemDay={false}
               slots={{ used: todaysHabits.length, max: habitSlots, nextAt: nextSlotAt }}
               onToggle={toggleHabit}
-              onRedeem={redeem}
+              onRedeem={() => {}}
               onAdd={addHabit}
               onRemove={removeHabit}
               onCycleIcon={cycleIcon}
             />
-          </section>
+          </TodayCard>
 
           {/* ---- Goals ---- */}
           <section className="card">
@@ -267,12 +186,12 @@ export function Home({ start, name }: { start: string; name: string }) {
                 </span>
                 Tasks
               </h2>
-              <span className="muted small">This day only</span>
+              <span className="muted small">Today only</span>
             </div>
             {unlocks.tasks ? (
               <TasksList
-                mode={mode}
-                tasks={tasks.filter((t) => t.date === selected)}
+                mode="today"
+                tasks={tasks.filter((t) => t.date === today)}
                 onToggle={toggleTask}
                 onAdd={addTask}
                 onDelete={deleteTask}
@@ -290,6 +209,30 @@ export function Home({ start, name }: { start: string; name: string }) {
           <EvolutionCard state={state} momentum={momentum} onOpen={() => setShowLevels(true)} />
         </aside>
       </div>
+
+      {/* ---- the bigger picture ---- */}
+      {!birthday || editing ? (
+        <BirthdayForm
+          initial={birthday}
+          today={today}
+          onCancel={birthday ? () => setEditing(false) : undefined}
+          onSave={(d) => {
+            actions.setBirthday(d);
+            setEditing(false);
+          }}
+        />
+      ) : (
+        <LifeCard
+          birthday={birthday}
+          today={today}
+          start={start}
+          days={series}
+          journeyDay={journeyDay}
+          habitName={(id) => habits.find((h) => h.id === id)?.name ?? "Habit"}
+          future={data.profile.future}
+          onEdit={() => setEditing(true)}
+        />
+      )}
 
       {/* ---- Stats ---- */}
       <section className="card stats-card">
@@ -340,8 +283,7 @@ export function Home({ start, name }: { start: string; name: string }) {
           delta={stats.delta}
           todayScore={series[series.length - 1]?.score ?? 0}
           onContinue={() => {
-            setSelected(today);
-            habitsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            todayRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
           }}
         />
       </section>
@@ -349,15 +291,6 @@ export function Home({ start, name }: { start: string; name: string }) {
       {showLevels && <LevelsModal state={state} onClose={() => setShowLevels(false)} />}
     </div>
   );
-}
-
-/** days in a row with something done, ending today (or yesterday while today is still empty) */
-function activeStreak(series: DayRecord[]) {
-  let i = series.length - 1;
-  if (i >= 0 && series[i].done === 0) i--;
-  let n = 0;
-  for (; i >= 0 && series[i].done > 0; i--) n++;
-  return n;
 }
 
 /** Celebrates what just happened: an evolution beats a habit milestone beats a level-up. */
@@ -419,44 +352,6 @@ function Encouragement({ delta, todayScore, onContinue }: { delta: number | null
   );
 }
 
-function Ring({ value }: { value: number }) {
-  const r = 9;
-  const c = 2 * Math.PI * r;
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r={r} fill="none" stroke="rgba(167,139,250,.2)" strokeWidth="3" />
-      <circle
-        cx="12"
-        cy="12"
-        r={r}
-        fill="none"
-        stroke="url(#ring-grad)"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeDasharray={`${c * value} ${c}`}
-        transform="rotate(-90 12 12)"
-      />
-      <defs>
-        <linearGradient id="ring-grad" x1="0" x2="1">
-          <stop offset="0" stopColor="#8b3fe0" />
-          <stop offset="1" stopColor="#c8a2ff" />
-        </linearGradient>
-      </defs>
-    </svg>
-  );
-}
-
-const CalendarIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-    <rect x="3" y="5" width="18" height="16" rx="3" />
-    <path d="M3 10h18M8 3v4M16 3v4" />
-  </svg>
-);
-const PulseIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M3 13h4l3-8 4 14 3-6h4" />
-  </svg>
-);
 const ListIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
     <path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01" />

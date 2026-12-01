@@ -1,5 +1,5 @@
 import { evaluateJourney, habitSlotsFor, type JourneyState } from "@ascend/shared";
-import { pool } from "../db/pool.js";
+import { pool, tx } from "../db/pool.js";
 import { HttpError } from "../http.js";
 
 // Shapes the web app works with (apps/web/src/lib/progress.ts). Absent optional fields are omitted, never null.
@@ -63,13 +63,40 @@ export async function loadJourney(userId: string): Promise<Journey> {
   };
 }
 
-export type Evaluated = { journey: Journey; start: string; today: string; state: JourneyState; habitSlots: number };
+/**
+ * Day 1 is the day you first show up. If Day 1 has passed and nothing was ever checked off,
+ * the journey hasn't really started: move Day 1 (and everything set up for it) to today,
+ * so a new journey never opens with a missed day. Returns the old Day 1 when it moved.
+ */
+export async function rollForwardUnstarted(userId: string, today: string): Promise<string | null> {
+  return tx(async (db) => {
+    const { rows } = await db.query<{ start: string }>(
+      `SELECT journey_start AS start FROM users u
+       WHERE id = $1 AND journey_start < $2
+         AND NOT EXISTS (SELECT 1 FROM habit_checks c WHERE c.user_id = u.id)
+         AND NOT EXISTS (SELECT 1 FROM habit_redeems r WHERE r.user_id = u.id)
+       FOR UPDATE`,
+      [userId, today],
+    );
+    const start = rows[0]?.start;
+    if (!start) return null;
+    await db.query(`UPDATE users SET journey_start = $2 WHERE id = $1`, [userId, today]);
+    await db.query(`UPDATE habits SET created_on = $2 WHERE user_id = $1 AND created_on < $2`, [userId, today]);
+    // a habit removed before ever being done is simply gone
+    await db.query(`DELETE FROM habits WHERE user_id = $1 AND archived_on IS NOT NULL AND archived_on <= created_on`, [userId]);
+    await db.query(`UPDATE goals SET created_on = $2 WHERE user_id = $1 AND created_on < $2 AND achieved_on IS NULL`, [userId, today]);
+    return start;
+  });
+}
+
+export type Evaluated ={ journey: Journey; start: string; today: string; state: JourneyState; habitSlots: number };
 
 /**
  * The user's journey replayed through the same progression engine the web uses,
  * so level-gated rules (habit slots, tasks, goals, Second Chance) are enforced here too.
  */
 export async function evaluate(userId: string, today: string): Promise<Evaluated> {
+  await rollForwardUnstarted(userId, today);
   const journey = await loadJourney(userId);
   const start = journey.profile.journeyStart;
   if (!start) throw new HttpError(409, "Finish setting up your journey first");

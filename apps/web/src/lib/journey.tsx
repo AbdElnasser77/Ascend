@@ -20,6 +20,8 @@ export type JourneyData = {
   tasks: Task[];
   goals: Goal[];
   redeems: Redeem[];
+  /** set once, when an untouched Day 1 was moved to today on load */
+  dayOneMovedFrom?: string;
 };
 
 export type StartInput = {
@@ -194,7 +196,9 @@ export function JourneyProvider({ children, loading }: { children: ReactNode; lo
 
   const reload = useCallback(async () => {
     try {
-      setData(await api<JourneyData>("/journey"));
+      const next = await api<JourneyData>("/journey");
+      // the server says Day 1 moved only once; keep it if a second load lands after the first
+      setData((prev) => ({ ...next, dayOneMovedFrom: next.dayOneMovedFrom ?? prev?.dayOneMovedFrom }));
       setFailed(false);
     } catch (err) {
       if (!(err instanceof ApiError && err.status === 401)) setFailed(true);

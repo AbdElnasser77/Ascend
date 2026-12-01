@@ -57,7 +57,17 @@ test("habit slots and tasks unlock with level", () => {
   const s = evaluateJourney(journey(30, () => true));
   assert.ok(s.level >= 10);
   assert.equal(s.unlocks.tasks, true);
+  assert.equal(s.unlocks.secondChances, 2);
+});
+
+test("never miss twice: a Second Chance is there from Day 1", () => {
+  // Day 1 done, Day 2 missed, Day 3 done and Day 2 repaired
+  const base = journey(3, (i) => i !== 1);
+  const s = evaluateJourney({ ...base, redeems: [{ habitId: "h", day: plus(START, 1), on: plus(START, 2) }] });
   assert.equal(s.unlocks.secondChances, 1);
+  assert.deepEqual(s.redeemed[plus(START, 1)], ["h"]);
+  assert.equal(s.habits.h.streak, 3);
+  assert.equal(s.secondChancesLeft, 0);
 });
 
 test("Second Chance repairs a missed day only when the habit is done the day you redeem", () => {
@@ -69,7 +79,7 @@ test("Second Chance repairs a missed day only when the habit is done the day you
   const ok = evaluateJourney({ ...base, redeems: [{ habitId: "h", day, on }] });
   assert.deepEqual(ok.redeemed[day], ["h"]);
   assert.equal(ok.habits.h.streak, 22);
-  assert.equal(ok.secondChancesLeft, 0);
+  assert.equal(ok.secondChancesLeft, ok.unlocks.secondChances - 1);
 
   // not done on the redeem day → rejected
   const log = { ...base.habitLog };
@@ -79,15 +89,16 @@ test("Second Chance repairs a missed day only when the habit is done the day you
 });
 
 test("Second Chance is limited per month and to 2 days back", () => {
-  // misses on days 15 and 18 in January; only 1 chance a month at this level
-  const base = journey(25, (i) => i !== 15 && i !== 18);
+  // misses on days 3 and 5 in January, still at a level with 1 chance a month
+  const base = journey(8, (i) => i !== 3 && i !== 5);
   const s = evaluateJourney({
     ...base,
     redeems: [
-      { habitId: "h", day: plus(START, 15), on: plus(START, 16) },
-      { habitId: "h", day: plus(START, 18), on: plus(START, 19) },
+      { habitId: "h", day: plus(START, 3), on: plus(START, 4) },
+      { habitId: "h", day: plus(START, 5), on: plus(START, 6) },
     ],
   });
+  assert.equal(s.unlocks.secondChances, 1);
   assert.equal(Object.keys(s.redeemed).length, 1);
 
   const tooLate = evaluateJourney({ ...base, redeems: [{ habitId: "h", day: plus(START, 15), on: plus(START, 18 + 1) }] });

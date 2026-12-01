@@ -16,14 +16,16 @@ export type UnlockStep = { level: number; label: string; apply: (u: Unlocks) => 
 
 export const UNLOCK_STEPS: UnlockStep[] = [
   { level: 1, label: "Your first habit", apply: (u) => void (u.habitSlots = 1) },
+  // "never miss twice": from Day 1, one missed day a month can be repaired
+  { level: 1, label: "Second Chance: repair 1 missed day a month", apply: (u) => void (u.secondChances = 1) },
   { level: 3, label: "A second habit slot", apply: (u) => void (u.habitSlots = 2) },
   { level: 10, label: "Daily tasks", apply: (u) => void (u.tasks = true) },
-  { level: 10, label: "Second Chance: repair 1 missed day a month", apply: (u) => void (u.secondChances = 1) },
+  { level: 10, label: "Second Chance: 2 a month", apply: (u) => void (u.secondChances = 2) },
   { level: 10, label: "A third habit slot", apply: (u) => void (u.habitSlots = 3) },
   { level: 20, label: "Goals", apply: (u) => void (u.goals = true) },
   { level: 20, label: "30-day stats", apply: (u) => void u.statsRanges.push(30) },
   { level: 30, label: "A fourth habit slot", apply: (u) => void (u.habitSlots = 4) },
-  { level: 30, label: "Second Chance: 2 a month", apply: (u) => void (u.secondChances = 2) },
+  { level: 30, label: "Second Chance: 3 a month", apply: (u) => void (u.secondChances = 3) },
   { level: 30, label: "90-day stats", apply: (u) => void u.statsRanges.push(90) },
   { level: 40, label: "A fifth habit slot", apply: (u) => void (u.habitSlots = 5) },
   { level: 50, label: "A sixth habit slot", apply: (u) => void (u.habitSlots = 6) },
