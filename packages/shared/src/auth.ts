@@ -52,3 +52,9 @@ export type FutureTrait = (typeof FUTURE_TRAITS)[number];
 export const FUTURE_YEARS = [1, 3, 5, 10] as const;
 export const MAX_FUTURE_TRAITS = 3;
 export const MAX_FUTURE_STATEMENT = 160;
+
+/** "Future you" is a free sentence ("In 1 year, I work as…"); shown as typed, with a capital first letter. */
+export function futureSentence(s: string): string {
+  const t = s.trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}

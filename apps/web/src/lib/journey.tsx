@@ -66,6 +66,11 @@ function buildActions(
       setData(await api<JourneyData>("/journey/start-today", { method: "POST" }));
     },
 
+    /** Settings: wipe the journey and go back to setup. The account stays. */
+    async resetJourney() {
+      setData(await api<JourneyData>("/journey/reset", { method: "POST" }));
+    },
+
     setBirthday: (birthday: string) =>
       change(
         (d) => ({ ...d, profile: { ...d.profile, birthday } }),

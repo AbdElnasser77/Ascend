@@ -2,7 +2,6 @@ import {
   ArrowRight,
   Cake,
   CalendarDays,
-  Check,
   ChevronLeft,
   Clock,
   Lightbulb,
@@ -19,13 +18,13 @@ import {
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DatePicker } from "../components/DatePicker";
-import { FUTURE_TRAIT_META, GOAL_ICON_SET, HabitIcon } from "../components/Icons";
+import { GOAL_ICON_SET, HabitIcon } from "../components/Icons";
 import { LifeLine } from "../components/LifeLine";
 import { addDays, ageOn, formatLong } from "../lib/dates";
 import { ApiError } from "../lib/api";
 import { useJourney } from "../lib/journey";
 import { type GoalKind } from "../lib/progress";
-import { FUTURE_TRAITS, FUTURE_YEARS, MAX_FUTURE_STATEMENT, MAX_FUTURE_TRAITS, type FutureTrait } from "@ascend/shared";
+import { FUTURE_YEARS, MAX_FUTURE_STATEMENT, futureSentence } from "@ascend/shared";
 
 /** a journey starts with exactly one habit; the second slot opens at Level 3 */
 const MAX_START_HABITS = 1;
@@ -132,7 +131,6 @@ const PRESETS: Preset[] = [
   },
 ];
 
-const GENERAL_HABITS = ["Deep work: 2 hours", "Read 20 pages", "Workout", "Plan tomorrow"];
 
 /** the three steps that make any habit stick, in order */
 const GUIDE = [
@@ -178,12 +176,11 @@ export function Onboarding({ today, name, onBegin }: { today: string; name?: str
   const [birthday, setBirthday] = useState(() => data.profile.birthday ?? "");
   const [goalKind, setGoalKind] = useState<GoalKind | null>(() => openGoal?.kind ?? null);
   const [goalTitle, setGoalTitle] = useState(() => openGoal?.title ?? "");
-  const [picked, setPicked] = useState<Draft[]>(() =>
-    data.habits
-      .filter((h) => !h.archivedAt)
-      .map(({ name, icon }) => ({ name, icon }))
-      .slice(0, MAX_START_HABITS),
-  );
+  // the one habit you write yourself (nothing is filled in for you)
+  const [ownHabit, setOwnHabit] = useState<Draft | null>(() => {
+    const h = data.habits.find((x) => !x.archivedAt);
+    return h ? { name: h.name, icon: h.icon } : null;
+  });
   const [saveError, setSaveError] = useState<string | null>(null);
   // Day 1 can be today, or tomorrow for a clean start
   const [startsTomorrow, setStartsTomorrow] = useState(false);
@@ -191,32 +188,15 @@ export function Onboarding({ today, name, onBegin }: { today: string; name?: str
   // "Future you" is optional: the step can be skipped
   const [futureStatement, setFutureStatement] = useState(() => data.profile.future.statement ?? "");
   const [futureYears, setFutureYears] = useState<number>(() => data.profile.future.years ?? 5);
-  const [futureTraits, setFutureTraits] = useState<FutureTrait[]>(() => data.profile.future.traits);
   const futureText = futureStatement.trim();
   const hasFuture = futureText.length > 0;
-  const toggleTrait = (t: FutureTrait) =>
-    setFutureTraits((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t].slice(-MAX_FUTURE_TRAITS)));
-  const futureInput = { statement: futureText || null, years: hasFuture || futureTraits.length ? futureYears : null, traits: futureTraits };
-  const [custom, setCustom] = useState("");
+  const futureInput = { statement: futureText || null, years: hasFuture ? futureYears : null, traits: [] };
   const [launching, setLaunching] = useState(false);
 
   const kind = GOAL_TYPES.find((k) => k.id === goalKind) ?? null;
   const goal = goalTitle.trim();
 
-  const isPicked = (name: string) => picked.some((p) => p.name === name);
-  // picking beyond the limit replaces the oldest pick
-  const toggle = (d: Draft) =>
-    setPicked((prev) => (isPicked(d.name) ? prev.filter((p) => p.name !== d.name) : [d]));
-  const addCustom = () => {
-    const name = custom.trim();
-    if (name && !isPicked(name)) setPicked([{ name, icon: "star" }]);
-    setCustom("");
-  };
-
-  // every goal type has its own recommended habits; anything else picked (own habits, or from another type) stays visible
-  // an idea narrows the habit suggestions; without one, a general starter set
-  const recommended = kind ? PRESETS.filter((p) => p.fits.includes(kind.id)) : PRESETS.filter((p) => GENERAL_HABITS.includes(p.name));
-  const extraPicks = picked.filter((p) => !recommended.some((x) => x.name === p.name));
+  const picked: Draft[] = ownHabit ? [ownHabit].slice(0, MAX_START_HABITS) : [];
 
   const canNext =
     step === S.life ? Boolean(birthday) && birthday <= today : step === S.goal ? goal.length >= 3 : step === S.habits ? picked.length > 0 : true;
@@ -253,20 +233,6 @@ export function Onboarding({ today, name, onBegin }: { today: string; name?: str
     }
   };
 
-  const chip = (h: Draft, rec = false) => (
-    <button
-      key={h.name}
-      type="button"
-      className={`ob-chip ${isPicked(h.name) ? "on" : ""} ${rec ? "rec" : ""}`}
-      aria-pressed={isPicked(h.name)}
-      onClick={() => toggle(h)}
-    >
-      <HabitIcon name={h.icon} size={16} />
-      {h.name}
-      {isPicked(h.name) && <Check className="ob-chip-check" size={14} aria-hidden="true" />}
-    </button>
-  );
-
   const last = STEPS.length - 1;
   const pct = Math.round((step / last) * 100);
   const age = birthday ? ageOn(birthday, today) : null;
@@ -275,7 +241,7 @@ export function Onboarding({ today, name, onBegin }: { today: string; name?: str
     [
       "Done",
       age !== null ? `Age ${age}` : "Done",
-      hasFuture ? `In ${futureYears} yrs` : futureTraits.length ? futureTraits.map((t) => FUTURE_TRAIT_META[t].label).join(", ") : "Skipped",
+      hasFuture ? `In ${futureYears} yrs` : "Skipped",
       goal || "Done",
       picked[0]?.name ?? "Done",
       "Ready",
@@ -425,35 +391,6 @@ export function Onboarding({ today, name, onBegin }: { today: string; name?: str
               ))}
             </div>
 
-            <label className="ob-label" htmlFor="ob-future">
-              In {futureYears} {futureYears === 1 ? "year" : "years"}, I am someone who…
-            </label>
-            <input
-              id="ob-future"
-              className="ob-input wide"
-              maxLength={MAX_FUTURE_STATEMENT}
-              placeholder="e.g. trains 4 times a week and works as a data analyst"
-              value={futureStatement}
-              onChange={(e) => setFutureStatement(e.target.value)}
-            />
-
-            <p className="ob-section">
-              <Sparkles size={13} aria-hidden="true" /> In a word or three <span className="muted">(up to {MAX_FUTURE_TRAITS})</span>
-            </p>
-            <div className="ob-chips" aria-label="Traits">
-              {FUTURE_TRAITS.map((t) => {
-                const { label, icon: Icon } = FUTURE_TRAIT_META[t];
-                const on = futureTraits.includes(t);
-                return (
-                  <button key={t} type="button" className={`ob-chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => toggleTrait(t)}>
-                    <Icon size={16} aria-hidden="true" />
-                    {label}
-                    {on && <Check className="ob-chip-check" size={14} aria-hidden="true" />}
-                  </button>
-                );
-              })}
-            </div>
-
             <div className="ob-tip">
               <Lightbulb className="ob-tip-icon" size={18} aria-hidden="true" />
               <p>
@@ -461,6 +398,18 @@ export function Onboarding({ today, name, onBegin }: { today: string; name?: str
                 than <span className="bad">“Thin”</span>.
               </p>
             </div>
+            <label className="ob-label" htmlFor="ob-future">
+              In {futureYears} {futureYears === 1 ? "year" : "years"},
+            </label>
+            <input
+              id="ob-future"
+              className="ob-input wide"
+              maxLength={MAX_FUTURE_STATEMENT}
+              placeholder="e.g. I train 4 times a week and work as a data analyst"
+              value={futureStatement}
+              onChange={(e) => setFutureStatement(e.target.value)}
+            />
+
             <EditLater>Don’t worry, you can change it later.</EditLater>
           </div>
         )}
@@ -472,7 +421,7 @@ export function Onboarding({ today, name, onBegin }: { today: string; name?: str
               <p className="ob-toward">
                 <Telescope size={15} aria-hidden="true" />
                 <span>
-                  First step toward someone who <strong>{futureText}</strong>
+                  First step toward: <strong>{futureSentence(futureText)}</strong>
                 </span>
               </p>
             )}
@@ -568,40 +517,10 @@ export function Onboarding({ today, name, onBegin }: { today: string; name?: str
               </li>
             </ul>
 
-            <p className="ob-section">
-              <Sparkles size={13} aria-hidden="true" /> Recommended for your goal <span className="muted">(pick one)</span>
-            </p>
-            <div className="ob-chips">
-              {recommended.map((h) => chip(h, true))}
-              {extraPicks.map((h) => chip(h))}
+            {/* a steady wrapper: switching to edit mode doesn't replay the step's entrance */}
+            <div className="ob-habit">
+              <HabitPick habit={ownHabit} onChange={setOwnHabit} />
             </div>
-
-            <form
-              className="ob-add"
-              onSubmit={(e) => {
-                e.preventDefault();
-                addCustom();
-              }}
-            >
-              <input className="ob-input" placeholder="Or write your own, keep it small…" maxLength={60} value={custom} onChange={(e) => setCustom(e.target.value)} />
-              <button type="submit" className="ghost-btn" disabled={!custom.trim()}>
-                Add
-              </button>
-            </form>
-            <p className="ob-count" aria-live="polite">
-              <span className="ob-count-dots" aria-hidden="true">
-                {Array.from({ length: MAX_START_HABITS }, (_, i) => (
-                  <i key={i} className={i < picked.length ? "on" : ""} />
-                ))}
-              </span>
-              {picked.length === 0 ? (
-                "Pick one to continue"
-              ) : (
-                <span>
-                  Your habit: <strong>{picked[0].name}</strong>. Every day, starting Day 1.
-                </span>
-              )}
-            </p>
             <EditLater>You can change it later. Your second habit slot opens at Level 3.</EditLater>
           </div>
         )}
@@ -708,7 +627,7 @@ export function Onboarding({ today, name, onBegin }: { today: string; name?: str
                   <dt>Future you</dt>
                   <dd>
                     <Telescope size={16} aria-hidden="true" />
-                    Someone who {futureText}
+                    {futureSentence(futureText)}
                   </dd>
                 </div>
               )}
@@ -747,7 +666,7 @@ export function Onboarding({ today, name, onBegin }: { today: string; name?: str
         </AutoHeight>
 
         {/* a Continue at the end of every step; on phones it stays pinned to the bottom of the screen */}
-        {step > 0 && step < last && <div className="ob-foot">{nextButton("wide", step === S.future && !hasFuture && !futureTraits.length ? "Skip for now" : "Continue")}</div>}
+        {step > 0 && step < last && <div className="ob-foot">{nextButton("wide", step === S.future && !hasFuture ? "Skip for now" : "Continue")}</div>}
       </section>
 
         <ol className="ob-stack behind" aria-label="Finished steps">
@@ -861,6 +780,92 @@ function LifePreview({
         This is your life. <span className="muted">You are {age}. {dayOne === today ? "Today" : "Tomorrow"} becomes Day 1.</span>
       </p>
       <LifeLine age={age} journeyDay={1} bornLabel={formatLong(birthday)} todayLabel={formatLong(dayOne)} future={future} />
+    </div>
+  );
+}
+
+/**
+ * The one starting habit. Empty at first: you write it, and it's saved as you type.
+ * Once written it shows as a card; Edit changes it (Save or Cancel).
+ */
+function HabitPick({ habit, onChange }: { habit: Draft | null; onChange: (d: Draft | null) => void }) {
+  // a first habit is typed straight in; after that, editing is a separate step
+  const [mode, setMode] = useState<"new" | "view" | "edit">(habit ? "view" : "new");
+  const [value, setValue] = useState(habit?.name ?? "");
+  const text = value.trim();
+  const icon = habit?.icon ?? "star";
+
+  if (mode !== "view")
+    return (
+      <form
+        className="ob-habit-card editing"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!text) return;
+          onChange({ name: text, icon });
+          setMode("view");
+        }}
+      >
+        <span className="habit-icon" aria-hidden="true">
+          <HabitIcon name={icon} size={18} />
+        </span>
+        <input
+          className="ob-input"
+          aria-label="Your habit"
+          placeholder="Your one daily habit, e.g. Watch one course video"
+          maxLength={60}
+          value={value}
+          autoFocus={mode === "edit"}
+          onChange={(e) => {
+            setValue(e.target.value);
+            // a first habit counts as soon as it's typed, so Continue works without pressing Save
+            if (mode === "new") onChange(e.target.value.trim() ? { name: e.target.value.trim(), icon } : null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && mode === "edit") {
+              setValue(habit?.name ?? "");
+              setMode("view");
+            }
+          }}
+        />
+        <button type="submit" className="primary-btn small" disabled={!text}>
+          Save
+        </button>
+        {mode === "edit" && (
+          <button
+            type="button"
+            className="ghost-btn small"
+            onClick={() => {
+              setValue(habit?.name ?? "");
+              setMode("view");
+            }}
+          >
+            Cancel
+          </button>
+        )}
+      </form>
+    );
+
+  return (
+    <div className="ob-habit-card">
+      <span className="habit-icon" aria-hidden="true">
+        <HabitIcon name={icon} size={18} />
+      </span>
+      <div className="ob-habit-text">
+        <small>Your habit</small>
+        <strong>{habit?.name}</strong>
+        <span className="muted">Every day, starting Day 1.</span>
+      </div>
+      <button
+        type="button"
+        className="ghost-btn small ob-habit-edit"
+        onClick={() => {
+          setValue(habit?.name ?? "");
+          setMode("edit");
+        }}
+      >
+        <PenLine size={14} aria-hidden="true" /> Edit
+      </button>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { futureSentence } from "@ascend/shared";
 import { Star } from "./Star";
 
 type Props = {
@@ -22,7 +23,7 @@ export function LifeLine({ age, journeyDay, bornLabel, todayLabel, future }: Pro
       className="lifeline"
       role="img"
       aria-label={`Born ${bornLabel}. Today, ${todayLabel}, you are ${age}: day ${journeyDay} of your ascent. ${
-        statement ? `${ahead}, you are someone who ${statement}.` : "The rest is still unwritten."
+        statement ? `${ahead}: ${futureSentence(statement)}` : "The rest is still unwritten."
       }`}
     >
       <div className="lifeline-marker at-start">
@@ -54,7 +55,7 @@ export function LifeLine({ age, journeyDay, bornLabel, todayLabel, future }: Pro
         {statement ? (
           <div className="right lifeline-future">
             <span className="end-title">{ahead}</span>
-            <span className="end-date">Someone who {statement}</span>
+            <span className="end-date">{futureSentence(statement)}</span>
           </div>
         ) : (
           <div className="right">

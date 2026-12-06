@@ -93,7 +93,11 @@ export function HabitsList(p: HabitsProps) {
             {p.slots.nextAt ? ` Your next slot unlocks at Level ${p.slots.nextAt}.` : ""} Focus on making these stick.
           </p>
         ) : (
-          <AddRow placeholder={`Add a habit… (${p.slots.used}/${p.slots.max} slots)`} onAdd={p.onAdd} />
+          <AddRow
+            placeholder={p.slots.used ? "Add another habit" : "Add a habit"}
+            hint={`${p.slots.max - p.slots.used} of ${p.slots.max} slots free`}
+            onAdd={p.onAdd}
+          />
         ))}
     </>
   );
@@ -272,7 +276,7 @@ function CheckButton({ done, disabled, onClick, label, reason }: { done: boolean
   );
 }
 
-function AddRow({ placeholder, onAdd }: { placeholder: string; onAdd: (v: string) => void }) {
+function AddRow({ placeholder, hint, onAdd }: { placeholder: string; hint?: string; onAdd: (v: string) => void }) {
   const [value, setValue] = useState("");
   return (
     <form
@@ -289,6 +293,7 @@ function AddRow({ placeholder, onAdd }: { placeholder: string; onAdd: (v: string
         +
       </span>
       <input value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+      {hint && !value && <span className="add-hint">{hint}</span>}
     </form>
   );
 }

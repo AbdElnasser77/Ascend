@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { BeforeDayOne } from "./components/BeforeDayOne";
 import { LaunchLoader } from "./components/LaunchLoader";
 import { Sidebar } from "./components/Sidebar";
@@ -7,15 +7,19 @@ import { Backdrop } from "./components/ui/Backdrop";
 import { onSessionChange, restoreSession, signOut, type User } from "./lib/api";
 import { todayISO } from "./lib/dates";
 import { JourneyProvider, useJourney } from "./lib/journey";
+import { page } from "./lib/page";
 import { useRoute } from "./lib/useRoute";
 import { Auth } from "./pages/Auth";
 import { Onboarding } from "./pages/Onboarding";
 
-// the dashboard is its own chunk: it loads while setup finishes, not up front
-const loadHome = () => import("./pages/Home");
-const Home = lazy(() => loadHome().then((m) => ({ default: m.Home })));
-const loadPlan = () => import("./pages/Plan");
-const Plan = lazy(() => loadPlan().then((m) => ({ default: m.Plan })));
+// each tab is its own chunk, fetched as the app opens (alongside the login check), so a refresh
+// shows one loader instead of a second one while the page's code downloads
+const { Page: Home, preload: loadHome } = page(() => import("./pages/Home").then((m) => m.Home));
+const { Page: Plan, preload: loadPlan } = page(() => import("./pages/Plan").then((m) => m.Plan));
+const { Page: Settings, preload: loadSettings } = page(() => import("./pages/Settings").then((m) => m.Settings));
+const preloadPages = () => Promise.all([loadHome(), loadPlan(), loadSettings()]).catch(() => {
+  /* offline: each page loads when opened */
+});
 
 /** Journeys used to live in localStorage. The database is the only copy now; remove the old data from this browser. */
 function clearLegacyStorage() {
@@ -33,6 +37,7 @@ export function App() {
 
   useEffect(() => {
     clearLegacyStorage();
+    preloadPages();
     let alive = true;
     restoreSession().then((u) => alive && setAuth(u ? { status: "in", user: u } : { status: "out" }));
     const off = onSessionChange((u) => {
@@ -76,12 +81,16 @@ export function App() {
         </>
       }
     >
-      <Journey user={auth.user} onSignOut={leave} />
+      <Journey
+        user={auth.user}
+        onSignOut={leave}
+        onDeleted={() => setAuth({ status: "out", notice: "Your account and all its data were deleted." })}
+      />
     </JourneyProvider>
   );
 }
 
-function Journey({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+function Journey({ user, onSignOut, onDeleted }: { user: User; onSignOut: () => void; onDeleted: () => void }) {
   const { data, error, dismissError } = useJourney();
   // Day 1 is set once, when onboarding finishes. Until then, there is no journey yet.
   const journeyStart = data.profile.journeyStart;
@@ -108,16 +117,6 @@ function Journey({ user, onSignOut }: { user: User; onSignOut: () => void }) {
 
   const finishPreparing = useCallback(() => setPreparing(false), []);
 
-  // fetch both tabs' code once the dashboard is up, so switching tabs never shows a loader
-  useEffect(() => {
-    if (!journeyStart || preparing) return;
-    const id = window.setTimeout(() => {
-      loadHome();
-      loadPlan();
-    }, 600);
-    return () => window.clearTimeout(id);
-  }, [journeyStart, preparing]);
-
   if (preparing)
     return (
       <>
@@ -143,7 +142,9 @@ function Journey({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           <Suspense fallback={<LaunchLoader />}>
             {/* keyed by tab, so each switch plays the page's entrance */}
             <div key={route} className="page-enter">
-              {route === "plan" ? (
+              {route === "settings" ? (
+                <Settings user={user} onSignOut={onSignOut} onDeleted={onDeleted} />
+              ) : route === "plan" ? (
                 <Plan start={journeyStart} />
               ) : journeyStart > todayISO() ? (
                 <BeforeDayOne start={journeyStart} name={user.name} />

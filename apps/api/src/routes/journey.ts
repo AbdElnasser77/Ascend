@@ -122,6 +122,23 @@ journeyRouter.post("/journey/start-today", async (req, res) => {
   res.json(await loadJourney(userId));
 });
 
+/** Start over: wipes the journey (habits, check-ins, goals, tasks, Future you, birthday) and keeps the account. */
+journeyRouter.post("/journey/reset", async (req, res) => {
+  const userId = req.user!.sub;
+  await tx(async (db) => {
+    // check-ins and Second Chances go with their habits (ON DELETE CASCADE)
+    await db.query(`DELETE FROM habits WHERE user_id = $1`, [userId]);
+    await db.query(`DELETE FROM goals WHERE user_id = $1`, [userId]);
+    await db.query(`DELETE FROM tasks WHERE user_id = $1`, [userId]);
+    await db.query(
+      `UPDATE users SET journey_start = NULL, start_slots = NULL, birthday = NULL,
+         future_self = NULL, future_years = NULL, future_traits = '{}' WHERE id = $1`,
+      [userId],
+    );
+  });
+  res.json(await loadJourney(userId));
+});
+
 /** Birthday and/or "Future you". */
 journeyRouter.patch("/profile", async (req, res) => {
   const { sets, values, set } = updates([req.user!.sub]);

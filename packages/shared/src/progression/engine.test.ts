@@ -29,6 +29,13 @@ test("level curve: one check-in reaches Level 2, Level 100 needs 78,408 XP", () 
   assert.equal(levelFromXp(78_408), 100);
 });
 
+test("no perfect-day bonus on Day 1: the first check-in lands on Level 2", () => {
+  const s = evaluateJourney(journey(2, () => true));
+  assert.equal(s.days[0].xp, habitXp(1));
+  assert.equal(s.days[0].level, 2);
+  assert.equal(s.days[1].xp, habitXp(2) + XP.perfectDay);
+});
+
 test("a habit kept 7 days in a row hatches once, with its bonus", () => {
   const s = evaluateJourney(journey(14, () => true));
   const hatched = s.days.flatMap((d) => d.events).filter((e) => e.type === "milestone" && e.milestone === "hatched");

@@ -217,8 +217,8 @@ export function evaluateJourney(input: JourneyInput): JourneyState {
     const tasksDone = ts.filter((t) => t.done).length;
     dayXp += Math.min(tasksDone, XP.tasksPerDayCap) * XP.task;
 
-    // 5. perfect day
-    if (habitsTotal > 0 && habitsDone === habitsTotal && tasksDone === ts.length) dayXp += XP.perfectDay;
+    // 5. perfect day (not on Day 1, so the very first check-in doesn't jump two levels)
+    if (i > 0 && habitsTotal > 0 && habitsDone === habitsTotal && tasksDone === ts.length) dayXp += XP.perfectDay;
 
     // 6. goals: must be at least a week old; XP for the first few each month
     for (const g of goalsByDay.get(d) ?? []) {

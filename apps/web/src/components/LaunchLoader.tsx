@@ -3,6 +3,11 @@ import { useEffect, useState } from "react";
 
 const SETUP_STEPS = ["Saving your goal", "Adding your habits", "Mapping your life line", "Preparing your dashboard"];
 const STEP_MS = 550;
+const SPIN_MS = 900; // one turn of the ring, as in the CSS
+
+// While the app opens, several loaders replace each other (login check, journey, page code).
+// The entrance plays once, and the ring's turn follows the clock, so the swaps can't be seen.
+let introPlayed = false;
 
 /**
  * Shown while the dashboard loads.
@@ -10,6 +15,12 @@ const STEP_MS = 550;
  */
 export function LaunchLoader({ setup = false, ready = true, onDone }: { setup?: boolean; ready?: boolean; onDone?: () => void }) {
   const [shown, setShown] = useState(0);
+  const [intro] = useState(() => {
+    const first = !introPlayed;
+    introPlayed = true;
+    return first;
+  });
+  const spinDelay = { animationDelay: `-${Math.round(performance.now() % SPIN_MS)}ms` };
 
   useEffect(() => {
     if (!setup) return;
@@ -29,9 +40,9 @@ export function LaunchLoader({ setup = false, ready = true, onDone }: { setup?: 
   const pct = setup ? Math.round((shown / SETUP_STEPS.length) * 100) : null;
 
   return (
-    <div className="loader" role="status" aria-live="polite">
+    <div className={`loader ${intro || setup ? "" : "no-intro"}`} role="status" aria-live="polite">
       <div className="loader-mark">
-        <span className="loader-ring" aria-hidden="true" />
+        <span className="loader-ring" aria-hidden="true" style={spinDelay} />
         <img src="/brand/ascend-icon.png" alt="" />
       </div>
       <p className="loader-title">{setup ? (listDone ? "Your journey is ready" : "Setting up your journey") : "Loading your journey"}</p>

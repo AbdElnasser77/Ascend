@@ -25,7 +25,7 @@ export const XP = {
   task: 5,
   /** only this many tasks per day earn XP */
   tasksPerDayCap: 5,
-  /** every habit (and every task) planned for the day done; needs at least one habit */
+  /** every habit (and every task) planned for the day done; needs at least one habit. Not paid on Day 1. */
   perfectDay: 20,
   /** an achieved goal */
   goal: 750,

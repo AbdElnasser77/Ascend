@@ -28,6 +28,12 @@ export function LevelArt({ tier, momentum, size = 220 }: { tier: Tier; momentum:
   );
 }
 
+/** the levels a stage spans, e.g. "Levels 1–9"; the last one is just "Level 100" */
+const levelRange = (i: number) => {
+  const next = TIERS[i + 1]?.level;
+  return next ? `Levels ${TIERS[i].level}–${next - 1}` : `Level ${TIERS[i].level}`;
+};
+
 const statusOf = (t: Tier, i: number, level: number) => {
   const nextAt = TIERS[i + 1]?.level ?? Infinity;
   return level >= nextAt || (t.level === 100 && level >= 100) ? "completed" : level >= t.level ? "current" : "locked";
@@ -155,7 +161,7 @@ export function LevelsModal({ state, onClose }: { state: JourneyState; onClose: 
             <div className="progress" aria-hidden="true">
               <div className="progress-fill" style={{ width: `${(state.blocked ? 1 : state.pct) * 100}%` }} />
             </div>
-            <small>{level >= 100 ? "Max level" : `${state.intoLevel.toLocaleString()} / ${state.levelSpan.toLocaleString()} XP`}</small>
+            <small>{level >= 100 ? "Max level" : `${state.intoLevel.toLocaleString()} / ${state.levelSpan.toLocaleString()} XP to Level ${level + 1}`}</small>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
             ×
@@ -176,13 +182,13 @@ export function LevelsModal({ state, onClose }: { state: JourneyState; onClose: 
                 <div className="level-card-img">
                   <img src={stageSrc(t)} alt="" draggable={false} />
                 </div>
-                <span className="lc-level">Level {t.level}</span>
+                <span className="lc-level">{levelRange(i)}</span>
                 <span className="lc-name">{t.name}</span>
                 <span className={`lc-status ${status}`}>
                   {status === "completed" ? (
                     "✓ Completed"
                   ) : status === "current" ? (
-                    "✦ You are here"
+                    `✦ You: Level ${level}`
                   ) : (
                     <>
                       <Lock size={11} aria-hidden="true" className="inline-ico" /> Locked
@@ -197,7 +203,7 @@ export function LevelsModal({ state, onClose }: { state: JourneyState; onClose: 
         <div className="lm-detail">
           <div>
             <p className="lm-detail-kicker">
-              Level {sel.level} · Stage {picked + 1}
+              {levelRange(picked)} · Stage {picked + 1}
             </p>
             <h3>{sel.name}</h3>
             <p className="muted">{sel.meaning}</p>
@@ -274,7 +280,7 @@ export function LevelsModal({ state, onClose }: { state: JourneyState; onClose: 
             </div>
             <div>
               <b>Perfect day</b>
-              <span>+{XP.perfectDay} XP when everything planned is done</span>
+              <span>+{XP.perfectDay} XP when everything planned is done, from Day 2</span>
             </div>
             <div>
               <b>Second Chance</b>

@@ -1,4 +1,4 @@
-import { House, ListChecks, LogOut } from "lucide-react";
+import { House, ListChecks, LogOut, Settings } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { User } from "../lib/api";
 import type { Route } from "../lib/useRoute";
@@ -6,6 +6,7 @@ import type { Route } from "../lib/useRoute";
 const LINKS: { route: Route; href: string; label: string; icon: typeof House }[] = [
   { route: "home", href: "#/", label: "Home", icon: House },
   { route: "plan", href: "#/plan", label: "Plan", icon: ListChecks },
+  { route: "settings", href: "#/settings", label: "Settings", icon: Settings },
 ];
 
 export function Sidebar({ route, user, onSignOut }: { route: Route; user: User; onSignOut: () => void }) {

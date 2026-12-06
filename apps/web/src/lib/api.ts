@@ -141,3 +141,9 @@ export async function signOut() {
     setSession(null);
   }
 }
+
+/** Delete the account for good. The server checks the password; the session ends with it. */
+export async function deleteAccount(password: string) {
+  await api("/auth/account", { method: "DELETE", body: JSON.stringify({ password }) });
+  accessToken = null;
+}

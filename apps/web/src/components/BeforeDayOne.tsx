@@ -1,3 +1,4 @@
+import { futureSentence } from "@ascend/shared";
 import { CalendarClock, ListChecks, LoaderCircle, Play, Target, Telescope } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../lib/api";
@@ -55,7 +56,7 @@ export function BeforeDayOne({ start, name }: { start: string; name?: string | n
               <dt>
                 <Telescope size={15} aria-hidden="true" /> Future you
               </dt>
-              <dd>Someone who {future}</dd>
+              <dd>{futureSentence(future)}</dd>
             </div>
           )}
           {goal && (

@@ -1,10 +1,13 @@
 import { startTransition, useEffect, useState } from "react";
 
-export type Route = "home" | "plan";
+export type Route = "home" | "plan" | "settings";
 
-const read = (): Route => (window.location.hash.replace(/^#\/?/, "") === "plan" ? "plan" : "home");
+const read = (): Route => {
+  const h = window.location.hash.replace(/^#\/?/, "");
+  return h === "plan" || h === "settings" ? h : "home";
+};
 
-/** tiny hash router: #/ is Home, #/plan is the Plan page */
+/** tiny hash router: #/ is Home, #/plan is the Plan page, #/settings is Settings */
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(read);
   useEffect(() => {

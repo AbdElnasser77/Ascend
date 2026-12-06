@@ -1,5 +1,5 @@
-import { FUTURE_TRAITS, FUTURE_YEARS, MAX_FUTURE_STATEMENT, MAX_FUTURE_TRAITS, type FutureTrait } from "@ascend/shared";
-import { Check, PenLine, Plus, Telescope } from "lucide-react";
+import { FUTURE_YEARS, MAX_FUTURE_STATEMENT, futureSentence, type FutureTrait } from "@ascend/shared";
+import { PenLine, Plus, Telescope } from "lucide-react";
 import { useState } from "react";
 import type { Future } from "../lib/journey";
 import { FUTURE_TRAIT_META } from "./Icons";
@@ -42,7 +42,7 @@ export function FutureChip({ future, age }: { future: Future; age: number | null
     <p className="future-chip">
       <Telescope size={16} className="main-goal-icon" aria-hidden="true" />
       <span className="muted">{futureWhen(future, age)}:</span>
-      <strong>{future.statement ? `someone who ${future.statement}` : future.traits.map((t) => FUTURE_TRAIT_META[t].label).join(", ")}</strong>
+      <strong>{future.statement ? futureSentence(future.statement) : future.traits.map((t) => FUTURE_TRAIT_META[t].label).join(", ")}</strong>
       <a className="main-goal-edit" href="#/plan" aria-label="Edit future you" title="Edit future you">
         <PenLine size={14} aria-hidden="true" />
       </a>
@@ -83,7 +83,7 @@ export function FutureSection({ future, age, onSave }: { future: Future; age: nu
         </span>
         <div className="future-text">
           <small className="muted">{futureWhen(future, age)}</small>
-          {future.statement && <strong>Someone who {future.statement}</strong>}
+          {future.statement && <strong>{futureSentence(future.statement)}</strong>}
           <TraitPills traits={future.traits} />
         </div>
         <button type="button" className="plan-icon-btn" onClick={() => setEditing(true)} aria-label="Edit future you" title="Edit">
@@ -107,17 +107,15 @@ function FutureEditor({
 }) {
   const [statement, setStatement] = useState(initial.statement ?? "");
   const [years, setYears] = useState<number>(initial.years ?? 5);
-  const [traits, setTraits] = useState<FutureTrait[]>(initial.traits);
   const text = statement.trim();
-  const empty = !text && !traits.length;
-  const toggle = (t: FutureTrait) => setTraits((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t].slice(-MAX_FUTURE_TRAITS)));
+  const empty = !text;
 
   return (
     <form
       className="future-editor"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(empty ? { statement: null, years: null, traits: [] } : { statement: text || null, years, traits });
+        onSave(empty ? { statement: null, years: null, traits: [] } : { statement: text, years, traits: [] });
       }}
     >
       <div className="ob-try" role="radiogroup" aria-label="Years ahead">
@@ -129,31 +127,18 @@ function FutureEditor({
         ))}
       </div>
       <label className="ob-label" htmlFor="future-statement">
-        In {years} {years === 1 ? "year" : "years"}, I am someone who…
+        In {years} {years === 1 ? "year" : "years"},
       </label>
       <input
         id="future-statement"
         className="ob-input wide"
         autoFocus
         maxLength={MAX_FUTURE_STATEMENT}
-        placeholder="e.g. trains 4 times a week and works as a data analyst"
+        placeholder="e.g. I train 4 times a week and work as a data analyst"
         value={statement}
         onChange={(e) => setStatement(e.target.value)}
         onKeyDown={(e) => e.key === "Escape" && onCancel()}
       />
-      <div className="ob-chips" aria-label={`Traits, up to ${MAX_FUTURE_TRAITS}`}>
-        {FUTURE_TRAITS.map((t) => {
-          const { label, icon: Icon } = FUTURE_TRAIT_META[t];
-          const on = traits.includes(t);
-          return (
-            <button key={t} type="button" className={`ob-chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => toggle(t)}>
-              <Icon size={16} aria-hidden="true" />
-              {label}
-              {on && <Check className="ob-chip-check" size={14} aria-hidden="true" />}
-            </button>
-          );
-        })}
-      </div>
       <div className="future-editor-actions">
         <button type="button" className="ghost-btn" onClick={onCancel}>
           Cancel

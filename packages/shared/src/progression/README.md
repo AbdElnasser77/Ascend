@@ -20,6 +20,7 @@ The module is pure TypeScript with no I/O. The web app runs it for instant feedb
    - Habit milestones: up to 6,000 XP.
    - Goal: 750 XP.
    - Task: 5 XP, and only 5 tasks a day count.
+   - Perfect day (everything planned done): 20 XP, from Day 2. Day 1 earns just the check-in, so the first day lands on Level 2.
 3. **XP alone can't buy a stage.** XP moves you through the levels inside a stage. Entering the next stage needs a gate, which is real proof of change. While a gate is closed, extra XP is banked and counts the moment it opens.
 4. **Habit milestones use a rolling window.** The first week is strict: 7 days in a row. After that the standard is about 6 days a week:
 

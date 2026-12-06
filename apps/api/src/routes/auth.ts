@@ -107,6 +107,19 @@ authRouter.get("/me", requireAuth, async (req, res) => {
   res.json({ user: publicUser(rows[0]) });
 });
 
+/** Delete the account and everything in it. Needs the password, so an open laptop isn't enough. */
+authRouter.delete("/account", requireAuth, rateLimit({ max: 10, windowMinutes: 15, key: byIp }), async (req, res) => {
+  const password = String(req.body?.password ?? "");
+  const { rows } = await pool.query<UserRow>(`SELECT id, email, name, password_hash FROM users WHERE id = $1`, [req.user!.sub]);
+  const user = rows[0];
+  if (!user) throw new HttpError(404, "Account not found");
+  if (!password || !(await bcrypt.compare(password, user.password_hash))) throw new HttpError(403, "That password isn’t right", "password");
+  // sessions, habits, check-ins, goals and tasks all go with it (ON DELETE CASCADE)
+  await pool.query(`DELETE FROM users WHERE id = $1`, [user.id]);
+  res.clearCookie(REFRESH_COOKIE, cookieOptions);
+  res.status(204).end();
+});
+
 /**
  * Email a one-time reset link. Always answers the same way, so it can't be used to find out who has an account.
  */
