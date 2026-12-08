@@ -6,8 +6,12 @@ const PAD_X = 16;
 const PAD_TOP = 16;
 const PAD_BOTTOM = 12;
 
-/** Smooth line of daily completion %, one point per day. */
-export function StatsChart({ points }: { points: Point[] }) {
+/**
+ * Daily completion %. A week is shown as 7 bars ending today (done or not is clearer as bars,
+ * and a new journey isn't stretched across the whole width); longer ranges are a smooth line.
+ */
+export function StatsChart({ points, week, today }: { points: Point[]; week?: boolean; today?: string }) {
+  if (week && today) return <WeekBars points={points} today={today} />;
   if (points.length < 2) {
     return <div className="chart-empty">Your chart fills in as the days go by. Come back tomorrow.</div>;
   }
@@ -78,6 +82,39 @@ export function StatsChart({ points }: { points: Point[] }) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+function WeekBars({ points, today }: { points: Point[]; today: string }) {
+  const byDate = new Map(points.map((p) => [p.date, p.score]));
+  const t = Date.parse(today + "T00:00:00Z");
+  const days = Array.from({ length: 7 }, (_, i) => new Date(t - (6 - i) * 864e5).toISOString().slice(0, 10));
+  const fmt = (iso: string) => new Date(iso + "T00:00").toLocaleDateString(undefined, { weekday: "short" });
+
+  return (
+    <div className="week-bars" role="img" aria-label="Daily completion over the last 7 days">
+      {[0.25, 0.5, 0.75, 1].map((f) => (
+        <i key={f} className="wb-grid" style={{ bottom: `${f * 100}%` }} />
+      ))}
+      {days.map((d) => {
+        const score = byDate.get(d);
+        const pct = score === undefined ? null : Math.round(score * 100);
+        return (
+          <div key={d} className={`wb-col ${d === today ? "today" : ""}`}>
+            <div className="wb-track" title={pct === null ? `${fmt(d)}: before your journey` : `${fmt(d)}: ${pct}%`}>
+              {pct === null ? (
+                <span className="wb-none" />
+              ) : (
+                <span className={`wb-bar ${pct === 0 ? "zero" : ""}`} style={{ height: `${Math.max(pct, 3)}%` }}>
+                  {pct > 0 && <em>{pct}%</em>}
+                </span>
+              )}
+            </div>
+            <span className="wb-label">{d === today ? "Today" : fmt(d)}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }

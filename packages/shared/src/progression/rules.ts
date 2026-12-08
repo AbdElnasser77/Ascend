@@ -18,23 +18,24 @@ export const MAX_LEVEL = 100;
 
 export const XP = {
   /** each habit check-in */
-  habitBase: 15,
-  /** +1 XP per 3 days of current streak, up to this much (reached at a 30-day streak) */
-  habitStreakBonusMax: 10,
+  habitBase: 5,
+  /** +1 XP per `habitStreakStep` days of current streak, up to this much */
+  habitStreakBonusMax: 5,
+  habitStreakStep: 6,
   /** each completed task */
-  task: 5,
+  task: 1,
   /** only this many tasks per day earn XP */
   tasksPerDayCap: 5,
   /** every habit (and every task) planned for the day done; needs at least one habit. Not paid on Day 1. */
-  perfectDay: 20,
+  perfectDay: 5,
   /** an achieved goal */
-  goal: 750,
+  goal: 3000,
   /** at most this many goals per calendar month earn XP */
   goalsRewardedPerMonth: 2,
   /** a goal must exist this long before achieving it counts, so goals can't be created and ticked on the spot */
   goalMinAgeDays: 7,
   /** a missed day repaired with Second Chance earns the base habit XP (no streak bonus) */
-  redeemedDay: 15,
+  redeemedDay: 5,
 } as const;
 
 /**
@@ -44,11 +45,11 @@ export const XP = {
  * Each milestone pays out once per habit, ever.
  */
 export const HABIT_MILESTONES = [
-  { key: "hatched", label: "Hatched", window: 7, need: 7, xp: 100, describe: "7 days in a row" },
-  { key: "forming", label: "Forming", window: 21, need: 18, xp: 300, describe: "18 of 21 days" },
-  { key: "established", label: "Established", window: 66, need: 57, xp: 1500, describe: "57 of 66 days" },
-  { key: "mastered", label: "Mastered", window: 180, need: 155, xp: 3000, describe: "155 of 180 days" },
-  { key: "lifelong", label: "Lifelong", window: 365, need: 313, xp: 6000, describe: "313 of 365 days" },
+  { key: "hatched", label: "Hatched", window: 7, need: 7, xp: 50, describe: "7 days in a row" },
+  { key: "forming", label: "Forming", window: 21, need: 18, xp: 250, describe: "18 of 21 days" },
+  { key: "established", label: "Established", window: 66, need: 57, xp: 2000, describe: "57 of 66 days" },
+  { key: "mastered", label: "Mastered", window: 180, need: 155, xp: 5000, describe: "155 of 180 days" },
+  { key: "lifelong", label: "Lifelong", window: 365, need: 313, xp: 10000, describe: "313 of 365 days" },
 ] as const;
 
 export type MilestoneKey = (typeof HABIT_MILESTONES)[number]["key"];
@@ -62,12 +63,13 @@ export const SECOND_CHANCE = {
 } as const;
 
 /**
- * Total XP needed to reach a level: 8 · (L−1)².
- * Early levels come quickly (Level 2 after one check-in, Level 5 within the first week);
- * Level 100 needs 78,408 XP: about 11 months for someone doing 9 of 10 days, ~18 months at 85%.
+ * Total XP needed to reach a level: 10 · (L−1)².
+ * Daily XP is small on purpose: Level 2 takes two days, Level 10 about 3–4 weeks of near-daily work.
+ * The big jumps come from big things: established habits (+2,000) and achieved goals (+3,000).
+ * Level 100 needs 98,010 XP: about a year for someone doing 9 of 10 days, ~15 months at 85%.
  * Balance was simulated: see README.md in this folder.
  */
-export const CURVE = 8;
+export const CURVE = 10;
 
 export function xpToReach(level: number): number {
   if (level <= 1) return 0;
@@ -81,5 +83,5 @@ export function levelFromXp(xp: number): number {
 
 /** XP for one habit check-in at a given current streak (including today) */
 export function habitXp(streak: number): number {
-  return XP.habitBase + Math.min(XP.habitStreakBonusMax, Math.floor(Math.max(0, streak - 1) / 3));
+  return XP.habitBase + Math.min(XP.habitStreakBonusMax, Math.floor(Math.max(0, streak - 1) / XP.habitStreakStep));
 }

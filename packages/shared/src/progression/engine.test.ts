@@ -22,17 +22,17 @@ function journey(days: number, doneOn: (i: number) => boolean, extra: Partial<Jo
   };
 }
 
-test("level curve: one check-in reaches Level 2, Level 100 needs 78,408 XP", () => {
-  assert.equal(levelFromXp(habitXp(1)), 2);
-  assert.equal(xpToReach(100), 78_408);
-  assert.equal(levelFromXp(78_407), 99);
-  assert.equal(levelFromXp(78_408), 100);
+test("level curve: daily XP is small, Level 2 takes two days, Level 100 needs 98,010 XP", () => {
+  assert.equal(levelFromXp(habitXp(1)), 1);
+  assert.equal(levelFromXp(habitXp(1) + habitXp(2) + XP.perfectDay), 2);
+  assert.equal(xpToReach(100), 98_010);
+  assert.equal(levelFromXp(98_009), 99);
+  assert.equal(levelFromXp(98_010), 100);
 });
 
-test("no perfect-day bonus on Day 1: the first check-in lands on Level 2", () => {
+test("no perfect-day bonus on Day 1", () => {
   const s = evaluateJourney(journey(2, () => true));
   assert.equal(s.days[0].xp, habitXp(1));
-  assert.equal(s.days[0].level, 2);
   assert.equal(s.days[1].xp, habitXp(2) + XP.perfectDay);
 });
 
@@ -61,8 +61,8 @@ test("gate: without a hatched habit you stay below Level 10, and the extra XP is
 
 test("habit slots and tasks unlock with level", () => {
   assert.equal(evaluateJourney(journey(1, () => false)).unlocks.habitSlots, 1);
-  const s = evaluateJourney(journey(30, () => true));
-  assert.ok(s.level >= 10);
+  const s = evaluateJourney(journey(60, () => true));
+  assert.ok(s.level >= 10, `level ${s.level}`);
   assert.equal(s.unlocks.tasks, true);
   assert.equal(s.unlocks.secondChances, 2);
 });

@@ -9,23 +9,21 @@ import type { Habit } from "../lib/progress";
 export const TodayCard = forwardRef<
   HTMLElement,
   {
-    journeyDay: number;
     done: number;
     total: number;
     streak: number;
     xpToday: number;
-    notice?: ReactNode;
     vision: ReactNode;
     goal: ReactNode;
     children: ReactNode;
   }
->(function TodayCard({ journeyDay, done, total, streak, xpToday, notice, vision, goal, children }, ref) {
+>(function TodayCard({ done, total, streak, xpToday, vision, goal, children }, ref) {
   const all = total > 0 && done >= total;
   return (
     <section className={`card today-card ${all ? "all-done" : ""}`} ref={ref} aria-labelledby="today-title">
       <div className="today-head">
         <div>
-          <p className="today-kicker">Day {journeyDay} of your ascent</p>
+          <p className="today-kicker">Today</p>
           <h2 id="today-title">{all ? "Done for today. See you tomorrow." : "Today, show up for who you’re becoming."}</h2>
         </div>
         <div className="today-stats">
@@ -45,8 +43,6 @@ export const TodayCard = forwardRef<
           </span>
         </div>
       </div>
-
-      {notice}
 
       <ol className="ascent-chain">
         <li className="chain-step vision">{vision}</li>

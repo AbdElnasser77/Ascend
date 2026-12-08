@@ -39,7 +39,7 @@ button { font: inherit; cursor: pointer; }
 
 .app {
   display: grid;
-  grid-template-columns: 240px 1fr;
+  grid-template-columns: 240px minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -523,7 +523,7 @@ button:focus-visible {
 /* ---------- Mobile ---------- */
 
 @media (max-width: 760px) {
-  .app { grid-template-columns: 1fr; }
+  .app { grid-template-columns: minmax(0, 1fr); }
 
   .sidebar {
     position: sticky;
@@ -3517,3 +3517,121 @@ body { background: var(--bg); }
 .ob-habit-edit:hover { color: var(--text); border-color: rgba(190, 150, 240, 0.5); }
 .ob-habit-card.editing { flex-wrap: wrap; }
 .ob-habit-card.editing .ob-input { flex: 1 1 200px; min-width: 0; }
+
+/* ---------- Home header: greeting + day ---------- */
+.home-hello { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.day-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(139, 63, 224, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(190, 150, 240, 0.35);
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.day-badge b { color: var(--text); font-size: 18px; font-weight: 700; }
+
+/* the missed-day warning stands on its own above the page, not inside a card */
+.home > .today-notice { margin: 0; padding: 14px 16px; }
+
+/* ---------- Habit table: the first thing on Home ---------- */
+.habit-table-card .card-head { margin-bottom: 10px; }
+.ht-scroll { overflow-x: auto; margin: 0 -6px; padding: 0 6px; }
+.habit-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.habit-table th,
+.habit-table td { padding: 10px 6px; text-align: center; vertical-align: middle; white-space: nowrap; }
+.habit-table thead th {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  border-bottom: 1px solid rgba(190, 150, 240, 0.14);
+}
+.habit-table tbody tr + tr > * { border-top: 1px solid rgba(190, 150, 240, 0.08); }
+.habit-table .ht-name { text-align: left; width: 100%; min-width: 160px; padding-left: 0; }
+.habit-table .ht-next { text-align: left; }
+.ht-day > span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.ht-day .ht-short { display: none; }
+.ht-day b { display: block; margin-top: 2px; font-size: 13px; color: var(--text); font-weight: 600; }
+.habit-table thead .ht-day.today span,
+.habit-table thead .ht-day.today b { color: #d8b4fe; }
+.habit-table td.ht-day.today { background: rgba(139, 63, 224, 0.08); }
+.habit-table thead th.ht-day.today { background: rgba(139, 63, 224, 0.08); border-radius: 10px 10px 0 0; }
+.ht-habit { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.ht-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(139, 63, 224, 0.16);
+  color: #d8b4fe;
+}
+.ht-icon svg { width: 17px; height: 17px; }
+.ht-title { font-weight: 600; color: var(--text); white-space: normal; }
+.ht-cell {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 0;
+  padding: 0;
+  color: #fff;
+  background: rgba(228, 217, 247, 0.04);
+  box-shadow: inset 0 0 0 1px rgba(190, 150, 240, 0.16);
+}
+.ht-cell.done { background: radial-gradient(circle at 35% 30%, #c8a2ff 0%, #a35cf5 45%, #7c3aed 100%); box-shadow: 0 0 10px rgba(163, 92, 245, 0.45); }
+.ht-cell.fixed { background: rgba(245, 158, 11, 0.16); box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.45); color: #fbbf24; }
+.ht-cell.missed { background: rgba(249, 115, 22, 0.06); box-shadow: inset 0 0 0 1px rgba(249, 115, 22, 0.28); }
+.ht-cell.missed::after { content: ""; width: 8px; height: 2px; border-radius: 2px; background: rgba(251, 146, 60, 0.7); }
+.ht-cell.none { background: transparent; box-shadow: inset 0 0 0 1px rgba(190, 150, 240, 0.07); }
+.ht-cell.open { box-shadow: inset 0 0 0 1.5px rgba(200, 162, 255, 0.6); cursor: pointer; }
+button.ht-cell { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+button.ht-cell:hover { transform: scale(1.08); box-shadow: inset 0 0 0 1.5px #d8b4fe, 0 0 12px rgba(167, 139, 250, 0.4); }
+button.ht-cell:focus-visible { outline: 2px solid #d8b4fe; outline-offset: 2px; }
+.ht-num { color: var(--muted); }
+.ht-num .meta-ico { justify-content: center; color: var(--text); font-weight: 600; }
+
+@media (max-width: 640px) {
+  .habit-table th,
+  .habit-table td { padding: 8px 3px; }
+  .habit-table .ht-next,
+  .habit-table .ht-num { display: none; }
+  .ht-day .ht-long { display: none; }
+  .ht-day .ht-short { display: inline; }
+  .habit-table .ht-name { min-width: 120px; }
+  .ht-icon { display: none; }
+  .ht-cell { width: 22px; height: 22px; }
+}
+
+/* ---------- Stats: 7 bars for the week ---------- */
+.week-bars {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 10px;
+  height: 200px;
+  margin: 8px 0 40px;
+}
+.wb-grid { position: absolute; left: 0; right: 0; height: 1px; background: rgba(200, 175, 240, 0.08); pointer-events: none; }
+.wb-col { position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+.wb-track { position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+.wb-bar {
+  position: relative;
+  width: min(44px, 70%);
+  border-radius: 10px 10px 4px 4px;
+  background: linear-gradient(180deg, #be96f0, #8b3fe0);
+  box-shadow: 0 0 16px rgba(139, 63, 224, 0.35);
+}
+.wb-bar.zero { background: rgba(249, 115, 22, 0.35); box-shadow: none; border-radius: 4px; }
+.wb-bar em { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 11px; color: var(--muted); }
+.wb-none { width: min(44px, 70%); height: 3px; border-radius: 3px; background: rgba(200, 175, 240, 0.1); }
+.wb-label { position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.wb-col.today .wb-label { color: #d8b4fe; font-weight: 600; }

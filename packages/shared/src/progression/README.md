@@ -16,20 +16,21 @@ The module is pure TypeScript with no I/O. The web app runs it for instant feedb
 
 1. **Level 100 means a changed life.** It takes a full year on the journey, five established habits still being kept, one habit kept for a year (313 of 365 days), and six goals achieved. It's hard, but anyone who commits can get there.
 2. **Habits and goals change lives; tasks support them.**
-   - Habit check-in: 15 XP, plus up to 10 more for a streak.
-   - Habit milestones: up to 6,000 XP.
-   - Goal: 750 XP.
-   - Task: 5 XP, and only 5 tasks a day count.
-   - Perfect day (everything planned done): 20 XP, from Day 2. Day 1 earns just the check-in, so the first day lands on Level 2.
+   - Daily XP is small on purpose. XP is hard to earn day to day; the big rewards are for big things.
+   - Habit check-in: 5 XP, plus 1 more per 6 days of streak (up to +5).
+   - Perfect day (everything planned done): 5 XP, from Day 2.
+   - Task: 1 XP, and only 5 tasks a day count.
+   - Habit milestones: 50 to 10,000 XP.
+   - Goal: 3,000 XP, the biggest single reward.
 3. **XP alone can't buy a stage.** XP moves you through the levels inside a stage. Entering the next stage needs a gate, which is real proof of change. While a gate is closed, extra XP is banked and counts the moment it opens.
 4. **Habit milestones use a rolling window.** The first week is strict: 7 days in a row. After that the standard is about 6 days a week:
 
    | Milestone | Requirement | Bonus |
    |---|---|---|
-   | Forming | 18 of 21 days | +300 XP |
-   | Established | 57 of 66 days | +1,500 XP |
-   | Mastered | 155 of 180 days | +3,000 XP |
-   | Lifelong | 313 of 365 days | +6,000 XP |
+   | Forming | 18 of 21 days | +250 XP |
+   | Established | 57 of 66 days | +2,000 XP |
+   | Mastered | 155 of 180 days | +5,000 XP |
+   | Lifelong | 313 of 365 days | +10,000 XP |
 
 5. **Second Chance repairs a missed habit day by doing the habit twice today.** It only works for days up to 2 days back. You get 1 a month from Level 10 and 2 a month from Level 30, so it can't become the norm.
 6. **History is the source of truth.** XP is never stored; it's recomputed from check-ins every time. That means the rules can be rebalanced and everyone's level recomputes fairly.
@@ -62,13 +63,14 @@ Assumptions for each simulated user:
 - Up to 5 habits, adding a new one whenever a slot opens.
 - 3 tasks a day from Level 10.
 - One goal at a time, achieved about 40 days after it's set.
-- Second Chance used whenever it's available.
+- No Second Chance (a slightly harder case than real use).
 
-| User | Days a habit is done | Day each stage is reached | After 450 days |
+| User | Days a habit is done | Day each stage is reached | After 500 days |
 |---|---|---|---|
-| Committed | 93% | Caterpillar 10, Cocoon 30, Transformation 61, Emergence 80, Awakening 122, Ascension 168, Radiance 210, Transcendence 246, **Eternal Flight 365** | Level 100 |
-| Solid | 85% | Caterpillar 15, Cocoon 34, Transformation 67, Emergence 104, Awakening 155, Ascension 178, Radiance 263, Transcendence 329 | Level 99, one held habit short of Level 100 (about 15 months in total) |
-| Average | 72% | Caterpillar 29, Cocoon 59 | Level 29: XP for Level 59, but no habit established |
-| Casual | 50% | Caterpillar 67 | Level 19 |
+| Committed | 93% | Level 10 on day 24. Caterpillar 24, Cocoon 61, Transformation 89, Emergence 143, Awakening 167, Ascension 192, Radiance 255, Transcendence 311, **Eternal Flight 365** | Level 100 |
+| Solid | 85% | Level 10 on day 46. Caterpillar 46, Cocoon 69, Transformation 110, Emergence 151, Awakening 182, Ascension 228, Radiance 288, Transcendence 338, **Eternal Flight 470** | Level 100 (about 15.5 months) |
+| Average | 72% | Level 10 on day 55. Caterpillar 55, Cocoon 124, Transformation 191 | Level 39 |
+| Casual | 50% | Level 10 on day 131. Caterpillar 131 | Level 19 |
 
+The simulation script is `scripts/simulate.ts`: `npx tsx packages/shared/scripts/simulate.ts 500`.
 When you change a number in `rules.ts`, rerun a simulation like this and update the table.

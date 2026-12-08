@@ -6,6 +6,7 @@ import { EvolutionCard, LevelsModal } from "../components/Levels";
 import { Crown, Lock, Moon, PenLine, Sparkles, Sprout, Target } from "lucide-react";
 import { DatePicker } from "../components/DatePicker";
 import { FutureChip } from "../components/FutureYou";
+import { HabitTable } from "../components/HabitTable";
 import { GOAL_ICON_SET } from "../components/Icons";
 import { LifeLine } from "../components/LifeLine";
 import { StatsChart } from "../components/StatsChart";
@@ -113,11 +114,28 @@ export function Home({ start, name }: { start: string; name: string }) {
     <div className="home">
       <header className="page-header">
         <p className="home-date">{formatLong(today)}</p>
-        <h1>
-          Hey{firstName ? ", " : " "}
-          <span className="gradient-text">{firstName || "there"}</span>.
-        </h1>
+        <div className="home-hello">
+          <h1>
+            Hey{firstName ? ", " : " "}
+            <span className="gradient-text">{firstName || "there"}</span>.
+          </h1>
+          <span className="day-badge" title={`Day ${journeyDay} of your ascent`}>
+            Day <b>{journeyDay}</b>
+          </span>
+        </div>
       </header>
+
+      {notice}
+
+      <HabitTable
+        habits={todaysHabits}
+        today={today}
+        start={start}
+        log={log}
+        redeemed={state.redeemed}
+        progress={state.habits}
+        onToggle={toggleHabit}
+      />
 
       {toast && (
         <div className={`progress-toast ${toast.kind}`} role="status">
@@ -130,12 +148,10 @@ export function Home({ start, name }: { start: string; name: string }) {
           {/* ---- Today: who you're becoming, your goal, today's habit ---- */}
           <TodayCard
             ref={todayRef}
-            journeyDay={journeyDay}
             done={todayStats.done}
             total={todayStats.total}
             streak={Math.max(0, ...todaysHabits.map((h) => state.habits[h.id]?.streak ?? 0))}
             xpToday={todayStats.xp}
-            notice={notice}
             vision={<FutureChip future={data.profile.future} age={age} />}
             goal={mainGoal ? <MainGoal goal={mainGoal} onRename={(title) => actions.renameGoal(mainGoal.id, title)} /> : <NoGoal />}
           >
@@ -272,7 +288,7 @@ export function Home({ start, name }: { start: string; name: string }) {
               </div>
             </div>
           </div>
-          <StatsChart points={stats.points} />
+          <StatsChart points={stats.points} week={effectiveRange === 7} today={today} />
           <p className="muted small">
             Daily completion · average <b>{Math.round(stats.avg * 100)}%</b> over the last {Math.min(effectiveRange, series.length)}{" "}
             {Math.min(effectiveRange, series.length) === 1 ? "day" : "days"}
@@ -282,6 +298,7 @@ export function Home({ start, name }: { start: string; name: string }) {
         <Encouragement
           delta={stats.delta}
           todayScore={series[series.length - 1]?.score ?? 0}
+          started={series.some((s) => s.habitsDone > 0)}
           onContinue={() => {
             todayRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
           }}
@@ -295,8 +312,20 @@ export function Home({ start, name }: { start: string; name: string }) {
 
 /** Celebrates what just happened: an evolution beats a habit milestone beats a level-up. */
 function useProgressToast(state: JourneyState, habits: Habit[]) {
-  const [toast, setToast] = useState<{ kind: string; text: string } | null>(null);
+  const [toast, setToast] = useState<{ kind: string; text: string; level: number } | null>(null);
   const last = state.days[state.days.length - 1];
+
+  // each toast shows for 5 seconds; its own timer, so later changes on the page can't cancel it
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // undoing today's check-in can take a level back: drop a celebration that's no longer true
+  useEffect(() => {
+    if (toast && state.level < toast.level) setToast(null);
+  }, [state.level, toast]);
   const prev = useRef({ level: state.level, tier: state.tier.level, events: last?.events.length ?? 0, date: last?.date });
 
   useEffect(() => {
@@ -317,21 +346,20 @@ function useProgressToast(state: JourneyState, habits: Habit[]) {
     if (!next && state.level > p.level) next = { kind: "level", text: `Level up! You reached Level ${state.level}` };
 
     prev.current = { level: state.level, tier: state.tier.level, events: events.length, date: day?.date };
-    if (!next) return;
-    setToast(next);
-    const t = setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(t);
+    if (next) setToast({ ...next, level: state.level });
   }, [state, habits]);
 
   return toast;
 }
 
-function Encouragement({ delta, todayScore, onContinue }: { delta: number | null; todayScore: number; onContinue: () => void }) {
+function Encouragement({ delta, todayScore, started, onContinue }: { delta: number | null; todayScore: number; started: boolean; onContinue: () => void }) {
   const [Icon, title, body] =
     todayScore >= 1
       ? [Crown, "Perfect day!", "Everything done. Your wings grow stronger."]
-      : delta === null
+      : delta === null && !started
         ? [Sprout, "Your journey starts now", "Check off your first habit and start your transformation."]
+        : delta === null
+          ? [Sparkles, "Keep showing up", "Every check-in today makes tomorrow’s easier. Small steps, every day."]
         : delta >= 5
           ? [Crown, "You’re doing amazing!", "Keep up the great work and reach new heights."]
           : delta > -5
