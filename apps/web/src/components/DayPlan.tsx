@@ -7,20 +7,14 @@ import { HabitIcon } from "./Icons";
 /* ---------- Habits ---------- */
 
 type HabitsProps = {
-  /** "today": can check; "past": read-only (Second Chance possible); "future": read-only */
+  /** "today": can check; "past" and "future": read-only */
   mode: "today" | "past" | "future";
   habits: Habit[];
   checked: Set<string>;
   redeemed: Set<string>;
   progress: Record<string, HabitProgress | undefined>;
-  /** habits done today: Second Chance needs the habit done today (that's the "twice") */
-  doneToday: Set<string>;
-  secondChancesLeft: number;
-  /** the selected day can still be repaired (1–2 days ago, within the journey) */
-  canRedeemDay: boolean;
   slots: { used: number; max: number; nextAt?: number };
   onToggle: (id: string) => void;
-  onRedeem: (id: string) => void;
   onAdd: (name: string) => void;
   onRemove: (id: string) => void;
   onCycleIcon: (id: string) => void;
@@ -44,7 +38,7 @@ export function HabitsList(p: HabitsProps) {
                 disabled={p.mode !== "today"}
                 onClick={() => p.onToggle(h.id)}
                 label={h.name}
-                reason={p.mode === "future" ? "You can’t check off future days" : "Habits can only be checked off on the day. Missed it? Use Second Chance."}
+                reason={p.mode === "future" ? "You can’t check off future days" : "Habits can only be checked off on the day (or until 4 AM). Missed it? Redeem it from Your habits."}
               />
               <button className="habit-icon" onClick={() => p.onCycleIcon(h.id)} title="Change icon">
                 <HabitIcon name={h.icon} />
@@ -52,7 +46,7 @@ export function HabitsList(p: HabitsProps) {
               <div className="item-body">
                 <span className="item-title">
                   {h.name}
-                  {prog?.reached.length ? <span className={`stage-tag ${prog.reached[prog.reached.length - 1]}`}>{label(prog.reached[prog.reached.length - 1])}</span> : null}
+                  {prog?.status ? <span className={`stage-tag ${prog.reached[prog.reached.length - 1]}`}>{prog.statusLabel}</span> : null}
                 </span>
                 <span className="item-meta">
                   <span title="Current streak" className="meta-ico">
@@ -68,13 +62,6 @@ export function HabitsList(p: HabitsProps) {
                   )}
                   {wasRedeemed && <span className="redeemed-tag">↺ Second Chance</span>}
                 </span>
-                {missed && p.canRedeemDay && (
-                  <RedeemPrompt
-                    left={p.secondChancesLeft}
-                    doneToday={p.doneToday.has(h.id)}
-                    onRedeem={() => p.onRedeem(h.id)}
-                  />
-                )}
               </div>
               <span className={`xp-chip ${done ? "earned" : ""}`}>+{habitXp((prog?.streak ?? 0) + (done ? 0 : 1))} XP</span>
               {p.mode === "today" && (
@@ -100,29 +87,6 @@ export function HabitsList(p: HabitsProps) {
           />
         ))}
     </>
-  );
-}
-
-const label = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
-
-function RedeemPrompt({ left, doneToday, onRedeem }: { left: number; doneToday: boolean; onRedeem: () => void }) {
-  const [confirming, setConfirming] = useState(false);
-  if (left <= 0) return <p className="redeem-note">No Second Chances left this month.</p>;
-  if (!doneToday) return <p className="redeem-note">↺ Second Chance: do this habit today, then once more, to repair this day.</p>;
-  return confirming ? (
-    <div className="redeem-confirm">
-      <span>Did you do it a second time today?</span>
-      <button className="primary-btn small" onClick={onRedeem}>
-        Yes, repair this day
-      </button>
-      <button className="ghost-btn small" onClick={() => setConfirming(false)}>
-        Not yet
-      </button>
-    </div>
-  ) : (
-    <button className="redeem-btn" onClick={() => setConfirming(true)}>
-      ↺ Use Second Chance ({left} left this month)
-    </button>
   );
 }
 

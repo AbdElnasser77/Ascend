@@ -30,6 +30,8 @@ export type Goal = {
 
 /** Second Chance: `day` was missed and made up on `on` by doing the habit twice */
 export type Redeem = { habitId: string; day: string; on: string };
+/** a redemption in progress: the missed day is repaired once `task` is done */
+export type PendingRedeem = { habitId: string; day: string; reason: string; note?: string; task: string; startedOn: string };
 
 /** date -> ids of habits checked off that day */
 export type HabitLog = Record<string, string[]>;

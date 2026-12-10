@@ -1,14 +1,26 @@
 import type { HabitProgress } from "@ascend/shared";
-import { Check, Flame, Undo2 } from "lucide-react";
+import { AlertTriangle, Check, Flame, Hourglass } from "lucide-react";
 import { addDays } from "../lib/dates";
-import type { Habit } from "../lib/progress";
+import type { Habit, PendingRedeem } from "../lib/progress";
 import { HabitIcon } from "./Icons";
+import type { RedeemTarget, Redeemable } from "./Redeem";
 
 const DAYS = 7;
 
+type CellState = "none" | "done" | "fixed" | "open" | "missed" | "redeem" | "pending";
+const CELL_TEXT: Record<CellState, string> = {
+  none: "not started yet",
+  done: "done",
+  fixed: "redeemed",
+  open: "not done yet",
+  missed: "missed",
+  redeem: "missed. Redeem it",
+  pending: "missed, redemption in progress",
+};
+
 /**
  * The habits you're doing, at a glance: one row per habit, the last 7 days as columns.
- * Today's cell can be ticked right here.
+ * Today (and yesterday until 4 AM) can be ticked here; a missed day that can still be redeemed opens the redemption.
  */
 export function HabitTable({
   habits,
@@ -17,7 +29,11 @@ export function HabitTable({
   log,
   redeemed,
   progress,
+  graceDay,
+  redeemable,
+  pending,
   onToggle,
+  onRedeem,
 }: {
   habits: Habit[];
   today: string;
@@ -25,7 +41,12 @@ export function HabitTable({
   log: Record<string, string[]>;
   redeemed: Record<string, string[]>;
   progress: Record<string, HabitProgress>;
-  onToggle: (id: string) => void;
+  /** yesterday, while it can still be checked off (before 4 AM) */
+  graceDay: string | null;
+  redeemable: Redeemable[];
+  pending: PendingRedeem[];
+  onToggle: (id: string, day: string) => void;
+  onRedeem: (t: RedeemTarget) => void;
 }) {
   const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i - (DAYS - 1)));
   const weekday = (iso: string) => new Date(iso + "T00:00").toLocaleDateString(undefined, { weekday: "short" });
@@ -50,7 +71,16 @@ export function HabitTable({
                 </th>
                 {days.map((d) => (
                   <th key={d} scope="col" className={`ht-day ${d === today ? "today" : ""}`}>
-                    <span>{d === today ? (<><span className="ht-long">Today</span><span className="ht-short">{weekday(d)}</span></>) : weekday(d)}</span>
+                    <span>
+                      {d === today ? (
+                        <>
+                          <span className="ht-long">Today</span>
+                          <span className="ht-short">{weekday(d)}</span>
+                        </>
+                      ) : (
+                        weekday(d)
+                      )}
+                    </span>
                     <b>{dayNum(d)}</b>
                   </th>
                 ))}
@@ -58,7 +88,7 @@ export function HabitTable({
                   Streak
                 </th>
                 <th scope="col" className="ht-next">
-                  Next milestone
+                  Status
                 </th>
               </tr>
             </thead>
@@ -66,7 +96,7 @@ export function HabitTable({
               {habits.map((h) => {
                 const prog = progress[h.id];
                 return (
-                  <tr key={h.id}>
+                  <tr key={h.id} className={prog?.atRisk ? "at-risk" : ""}>
                     <th scope="row" className="ht-name">
                       <span className="ht-habit">
                         <span className="ht-icon" aria-hidden="true">
@@ -79,28 +109,55 @@ export function HabitTable({
                       const before = d < start || d < h.createdAt;
                       const done = (log[d] ?? []).includes(h.id);
                       const fixed = (redeemed[d] ?? []).includes(h.id);
-                      const isToday = d === today;
-                      const state = before ? "none" : done ? "done" : fixed ? "fixed" : isToday ? "open" : "missed";
-                      const label = `${h.name}, ${weekday(d)} ${dayNum(d)}: ${
-                        { none: "not started yet", done: "done", fixed: "repaired with Second Chance", open: "not done yet", missed: "missed" }[state]
-                      }`;
+                      const tickable = d === today || d === graceDay;
+                      const canRedeem = redeemable.some((r) => r.habitId === h.id && r.day === d);
+                      const inProgress = canRedeem && pending.some((p) => p.habitId === h.id && p.day === d);
+                      const state: CellState = before
+                        ? "none"
+                        : done
+                          ? "done"
+                          : fixed
+                            ? "fixed"
+                            : tickable
+                              ? "open"
+                              : inProgress
+                                ? "pending"
+                                : canRedeem
+                                  ? "redeem"
+                                  : "missed";
+                      const label = `${h.name}, ${weekday(d)} ${dayNum(d)}: ${CELL_TEXT[state]}`;
+                      const icon =
+                        state === "done" || state === "fixed" ? (
+                          <Check size={14} strokeWidth={3} aria-hidden="true" />
+                        ) : state === "pending" ? (
+                          <Hourglass size={12} aria-hidden="true" />
+                        ) : null;
                       return (
-                        <td key={d} className={`ht-day ${isToday ? "today" : ""}`}>
-                          {isToday ? (
+                        <td key={d} className={`ht-day ${d === today ? "today" : ""}`}>
+                          {tickable && !before ? (
                             <button
                               type="button"
                               className={`ht-cell ${state}`}
                               aria-pressed={done}
                               aria-label={`${label}. ${done ? "Undo" : "Mark done"}`}
-                              title={done ? "Done today. Click to undo" : "Mark done for today"}
-                              onClick={() => onToggle(h.id)}
+                              title={d === today ? (done ? "Done today. Click to undo" : "Mark done for today") : "You can still check yesterday off until 4 AM"}
+                              onClick={() => onToggle(h.id, d)}
                             >
-                              {done && <Check size={14} strokeWidth={3} aria-hidden="true" />}
+                              {icon}
+                            </button>
+                          ) : state === "redeem" || state === "pending" ? (
+                            <button
+                              type="button"
+                              className={`ht-cell ${state}`}
+                              aria-label={label}
+                              title={state === "pending" ? "Redemption in progress" : "Missed. Click to redeem this day"}
+                              onClick={() => onRedeem({ habitId: h.id, day: d })}
+                            >
+                              {icon}
                             </button>
                           ) : (
                             <span className={`ht-cell ${state}`} role="img" aria-label={label} title={label}>
-                              {done && <Check size={14} strokeWidth={3} aria-hidden="true" />}
-                              {fixed && <Undo2 size={13} aria-hidden="true" />}
+                              {icon}
                             </span>
                           )}
                         </td>
@@ -112,16 +169,21 @@ export function HabitTable({
                       </span>
                     </td>
                     <td className="ht-next">
-                      {prog?.next ? (
-                        <span className="next-ms" title={`${prog.next.label}: done on ${prog.next.need} of the last ${prog.next.window} days`}>
-                          <span className="mini-bar">
-                            <span style={{ width: `${Math.min(1, prog.next.have / prog.next.need) * 100}%` }} />
+                      <span className="ht-status">
+                        <span className={`status-tag s${prog?.status ?? 0}`}>{prog?.statusLabel ?? "Starting"}</span>
+                        {prog?.atRisk ? (
+                          <span className="risk-tag" title={`Breaks on ${prog.atRisk.breaksOn} unless you redeem a missed day`}>
+                            <AlertTriangle size={12} aria-hidden="true" /> At risk
                           </span>
-                          {prog.next.label} {prog.next.have}/{prog.next.need}
-                        </span>
-                      ) : (
-                        <span className="muted small">All reached</span>
-                      )}
+                        ) : prog?.next ? (
+                          <span className="next-ms" title={`${prog.next.label}: done on ${prog.next.need} of the last ${prog.next.window} days`}>
+                            <span className="mini-bar">
+                              <span style={{ width: `${Math.min(1, prog.next.have / prog.next.need) * 100}%` }} />
+                            </span>
+                            {prog.next.label} {prog.next.have}/{prog.next.need}
+                          </span>
+                        ) : null}
+                      </span>
                     </td>
                   </tr>
                 );

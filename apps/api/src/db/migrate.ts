@@ -132,6 +132,22 @@ const MIGRATIONS: { id: string; sql: string }[] = [
       CREATE INDEX password_resets_user_idx ON password_resets (user_id);
     `,
   },
+  {
+    // Redeeming a missed day: say why, take on a redemption task, and the day is repaired once the task is done.
+    // A row with redeemed_on NULL is a redemption in progress.
+    id: "005_redemption_tasks",
+    sql: `
+      ALTER TABLE habit_redeems
+        ALTER COLUMN redeemed_on DROP NOT NULL,
+        ADD COLUMN reason     text NOT NULL DEFAULT 'other'
+          CHECK (reason IN ('sick', 'travel', 'work', 'family', 'forgot', 'energy', 'other')),
+        ADD COLUMN note       text CHECK (length(note) BETWEEN 1 AND 200),
+        ADD COLUMN task       text CHECK (length(task) BETWEEN 1 AND 120),
+        ADD COLUMN started_on date;
+      UPDATE habit_redeems SET started_on = redeemed_on;
+      ALTER TABLE habit_redeems ALTER COLUMN started_on SET NOT NULL;
+    `,
+  },
 ];
 
 export async function migrate() {

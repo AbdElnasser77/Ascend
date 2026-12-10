@@ -7,6 +7,8 @@ export type Habit = { id: string; name: string; icon: string; createdAt: string;
 export type Task = { id: string; title: string; date: string; done: boolean };
 export type Goal = { id: string; title: string; createdAt: string; achievedAt?: string; kind?: string; main?: boolean };
 export type Redeem = { habitId: string; day: string; on: string };
+/** a redemption in progress: the missed day is repaired once `task` is done */
+export type PendingRedeem = { habitId: string; day: string; reason: string; note?: string; task: string; startedOn: string };
 /** who the user wants to become, `years` from when they wrote it */
 export type Future = { statement: string | null; years: number | null; traits: string[] };
 export type Profile = { birthday: string | null; journeyStart: string | null; startSlots: number | null; future: Future };
@@ -18,6 +20,7 @@ export type Journey = {
   tasks: Task[];
   goals: Goal[];
   redeems: Redeem[];
+  pendingRedeems: PendingRedeem[];
 };
 
 export async function loadJourney(userId: string): Promise<Journey> {
@@ -27,7 +30,10 @@ export async function loadJourney(userId: string): Promise<Journey> {
     pool.query(`SELECT habit_id, day FROM habit_checks WHERE user_id = $1 ORDER BY day`, [userId]),
     pool.query(`SELECT id, title, day, done FROM tasks WHERE user_id = $1 ORDER BY day, created_at, id`, [userId]),
     pool.query(`SELECT id, title, kind, main, created_on, achieved_on FROM goals WHERE user_id = $1 ORDER BY created_at, id`, [userId]),
-    pool.query(`SELECT habit_id, day, redeemed_on FROM habit_redeems WHERE user_id = $1 ORDER BY redeemed_on, day`, [userId]),
+    pool.query(
+      `SELECT habit_id, day, redeemed_on, reason, note, task, started_on FROM habit_redeems WHERE user_id = $1 ORDER BY redeemed_on, day`,
+      [userId],
+    ),
   ]);
   const p = profile.rows[0];
   if (!p) throw new HttpError(401, "Account not found");
@@ -59,7 +65,17 @@ export async function loadJourney(userId: string): Promise<Journey> {
       ...(g.kind && { kind: g.kind }),
       ...(g.main && { main: true }),
     })),
-    redeems: redeems.rows.map((r) => ({ habitId: r.habit_id, day: r.day, on: r.redeemed_on })),
+    redeems: redeems.rows.filter((r) => r.redeemed_on).map((r) => ({ habitId: r.habit_id, day: r.day, on: r.redeemed_on })),
+    pendingRedeems: redeems.rows
+      .filter((r) => !r.redeemed_on)
+      .map((r) => ({
+        habitId: r.habit_id,
+        day: r.day,
+        reason: r.reason,
+        ...(r.note && { note: r.note }),
+        task: r.task ?? "",
+        startedOn: r.started_on,
+      })),
   };
 }
 

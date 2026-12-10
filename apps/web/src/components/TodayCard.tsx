@@ -1,6 +1,5 @@
-import { Flame, Sparkles, Sprout, Target, Undo2, X } from "lucide-react";
-import { forwardRef, useState, type ReactNode } from "react";
-import type { Habit } from "../lib/progress";
+import { Flame, Sprout, Target, X } from "lucide-react";
+import { forwardRef, type ReactNode } from "react";
 
 /**
  * The top of Home: who you're becoming, the goal that gets you there,
@@ -67,69 +66,6 @@ export function DayOneMoved({ onClose }: { onClose: () => void }) {
       <button type="button" className="today-notice-x" onClick={onClose} aria-label="Dismiss">
         <X size={16} />
       </button>
-    </div>
-  );
-}
-
-/**
- * "Never miss twice": after a missed day, the next one matters most.
- * If a Second Chance is left, doing the habit twice today repairs yesterday.
- */
-export function MissedYesterday({
-  missed,
-  doneToday,
-  chancesLeft,
-  inARow,
-  onRepair,
-}: {
-  missed: Habit[];
-  doneToday: Set<string>;
-  chancesLeft: number;
-  /** missed more than one day in a row */
-  inARow: boolean;
-  onRepair: (habitId: string) => void;
-}) {
-  const [confirming, setConfirming] = useState<string | null>(null);
-  const names = missed.map((h) => `“${h.name}”`).join(" and ");
-
-  return (
-    <div className="today-notice miss" role="status">
-      <Sparkles size={18} aria-hidden="true" />
-      <div className="today-notice-body">
-        <p>
-          <b>{inARow ? "Welcome back." : "You missed yesterday. Don’t miss twice."}</b>{" "}
-          {inARow
-            ? `Missing days happens. What matters is today: do ${names} and start again.`
-            : chancesLeft > 0
-              ? `Do ${names} today, then once more, and yesterday is repaired with your Second Chance.`
-              : `Do ${names} today and your streak starts again.`}
-        </p>
-        {chancesLeft > 0 && (
-          <div className="today-notice-actions">
-            {missed.map((h) =>
-              !doneToday.has(h.id) ? (
-                <span key={h.id} className="muted small">
-                  First, tick off “{h.name}” below.
-                </span>
-              ) : confirming === h.id ? (
-                <span key={h.id} className="redeem-confirm">
-                  <span>Did you do “{h.name}” a second time today?</span>
-                  <button className="primary-btn small" onClick={() => onRepair(h.id)}>
-                    Yes, repair yesterday
-                  </button>
-                  <button className="ghost-btn small" onClick={() => setConfirming(null)}>
-                    Not yet
-                  </button>
-                </span>
-              ) : (
-                <button key={h.id} className="redeem-btn" onClick={() => setConfirming(h.id)}>
-                  <Undo2 size={14} aria-hidden="true" /> Repair yesterday ({chancesLeft} Second Chance left this month)
-                </button>
-              ),
-            )}
-          </div>
-        )}
-      </div>
     </div>
   );
 }

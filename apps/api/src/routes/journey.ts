@@ -1,8 +1,8 @@
-import { FUTURE_TRAITS, FUTURE_YEARS, MAX_FUTURE_STATEMENT, MAX_FUTURE_TRAITS } from "@ascend/shared";
+import { CHECK_IN_GRACE_HOURS, FUTURE_TRAITS, FUTURE_YEARS, MAX_FUTURE_STATEMENT, MAX_FUTURE_TRAITS, MISS_REASONS, SECOND_CHANCE } from "@ascend/shared";
 import { Router } from "express";
 import { requireAuth } from "../auth/requireAuth.js";
 import { pool, tx } from "../db/pool.js";
-import { HttpError, clientId, date, localToday, param, text } from "../http.js";
+import { HttpError, clientId, date, localHour, localToday, param, text } from "../http.js";
 import { evaluate, isActiveOn, loadJourney, rollForwardUnstarted } from "../journey/data.js";
 
 const GOAL_KINDS = ["course", "streak", "position", "milestone"];
@@ -45,6 +45,14 @@ function future(v: unknown) {
 }
 
 const unique = (err: unknown) => (err as { code?: string }).code === "23505";
+const DAY_MS = 86_400_000;
+const addDays = (iso: string, n: number) => new Date(Date.parse(iso + "T00:00:00Z") + n * DAY_MS).toISOString().slice(0, 10);
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / DAY_MS);
+
+/** A day's habits can be checked off on the day, and until CHECK_IN_GRACE_HOURS the next morning. */
+function checkable(req: Parameters<typeof localToday>[0], day: string, today: string) {
+  return day === today || (day === addDays(today, -1) && localHour(req) < CHECK_IN_GRACE_HOURS);
+}
 
 export const journeyRouter = Router();
 journeyRouter.use(requireAuth);
@@ -206,44 +214,82 @@ journeyRouter.delete("/habits/:id", async (req, res) => {
   res.status(204).end();
 });
 
-/** Check a habit off. Only today can be checked; missed days are repaired with Second Chance. */
+/** Check a habit off: today, or yesterday until 4 AM. Older missed days are redeemed instead. */
 journeyRouter.put("/habits/:id/checks/:day", async (req, res) => {
   const id = param(req, "id");
   const day = date(req.params.day, "day");
-  const { journey, today } = await evaluate(req.user!.sub, localToday(req));
-  if (day !== today) throw new HttpError(400, "Habits can only be checked off today");
+  const { journey, today, start } = await evaluate(req.user!.sub, localToday(req));
+  if (!checkable(req, day, today) || day < start) throw new HttpError(400, "That day can't be checked off anymore. Redeem it instead");
   const habit = journey.habits.find((h) => h.id === id);
-  if (!habit || !isActiveOn(habit, today)) throw new HttpError(404, "Habit not found");
+  if (!habit || !isActiveOn(habit, day)) throw new HttpError(404, "Habit not found");
   await pool.query(`INSERT INTO habit_checks (habit_id, user_id, day) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [id, req.user!.sub, day]);
   res.status(204).end();
 });
 
 journeyRouter.delete("/habits/:id/checks/:day", async (req, res) => {
   const day = date(req.params.day, "day");
-  if (day !== localToday(req)) throw new HttpError(400, "Only today's check can be undone");
+  if (!checkable(req, day, localToday(req))) throw new HttpError(400, "That day's check can't be undone anymore");
   await pool.query(`DELETE FROM habit_checks WHERE habit_id = $1 AND user_id = $2 AND day = $3`, [param(req, "id"), req.user!.sub, day]);
   res.status(204).end();
 });
 
-/** Second Chance: repair a missed day by doing the habit twice today. Limited per month by level. */
+/**
+ * Second Chance, step 1: say why a day was missed and take on a redemption task.
+ * The day is repaired when the task is done (step 2). Limited per month by level.
+ */
 journeyRouter.post("/habits/:id/redeems", async (req, res) => {
   const id = param(req, "id");
   const day = date(req.body?.day, "day");
+  const reason = req.body?.reason;
+  if (!MISS_REASONS.some((r) => r.key === reason)) throw new HttpError(400, "Pick a reason", "reason");
+  const note = req.body?.note ? text(req.body.note, "Note", 1, 200) : null;
+  const task = text(req.body?.task, "Redemption task", 3, 120);
   const userId = req.user!.sub;
   const { journey, start, today, state } = await evaluate(userId, localToday(req));
   const habit = journey.habits.find((h) => h.id === id);
   if (!habit) throw new HttpError(404, "Habit not found");
-  if (day < start || day >= today) throw new HttpError(400, "Only a missed day before today can be repaired");
+  const back = daysBetween(day, today);
+  if (day < start || back < 1 || back > SECOND_CHANCE.maxDaysBack) {
+    throw new HttpError(400, `Only a day missed in the last ${SECOND_CHANCE.maxDaysBack} days can be redeemed`);
+  }
+  if (checkable(req, day, today)) throw new HttpError(400, "You can still check that day off until 4 AM");
   if (!isActiveOn(habit, day)) throw new HttpError(400, "That habit wasn't active on that day");
   if (journey.habitLog[day]?.includes(id)) throw new HttpError(409, "That day is already done");
   if (state.secondChancesLeft < 1) throw new HttpError(403, "No Second Chances left this month");
-  try {
-    await pool.query(`INSERT INTO habit_redeems (habit_id, user_id, day, redeemed_on) VALUES ($1, $2, $3, $4)`, [id, userId, day, today]);
-  } catch (err) {
-    if (unique(err)) throw new HttpError(409, "That day is already repaired");
-    throw err;
-  }
-  res.status(201).json({ habitId: id, day, on: today });
+  const { rowCount } = await pool.query(
+    `INSERT INTO habit_redeems (habit_id, user_id, day, reason, note, task, started_on) VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (habit_id, day) DO UPDATE SET reason = $4, note = $5, task = $6, started_on = $7 WHERE habit_redeems.redeemed_on IS NULL`,
+    [id, userId, day, reason, note, task, today],
+  );
+  if (!rowCount) throw new HttpError(409, "That day is already repaired");
+  res.status(201).json({ habitId: id, day, reason, ...(note && { note }), task, startedOn: today });
+});
+
+/** Second Chance, step 2: the redemption task is done, so the missed day is repaired. */
+journeyRouter.post("/habits/:id/redeems/:day/done", async (req, res) => {
+  const id = param(req, "id");
+  const day = date(req.params.day, "day");
+  const userId = req.user!.sub;
+  const { today, state } = await evaluate(userId, localToday(req));
+  const back = daysBetween(day, today);
+  if (back < 1 || back > SECOND_CHANCE.maxDaysBack) throw new HttpError(400, "It's too late to redeem that day");
+  if (state.secondChancesLeft < 1) throw new HttpError(403, "No Second Chances left this month");
+  const { rowCount } = await pool.query(
+    `UPDATE habit_redeems SET redeemed_on = $4 WHERE habit_id = $1 AND user_id = $2 AND day = $3 AND redeemed_on IS NULL`,
+    [id, userId, day, today],
+  );
+  if (!rowCount) throw new HttpError(404, "No redemption in progress for that day");
+  res.json({ habitId: id, day, on: today });
+});
+
+/** Drop a redemption that's still in progress. */
+journeyRouter.delete("/habits/:id/redeems/:day", async (req, res) => {
+  await pool.query(`DELETE FROM habit_redeems WHERE habit_id = $1 AND user_id = $2 AND day = $3 AND redeemed_on IS NULL`, [
+    param(req, "id"),
+    req.user!.sub,
+    date(req.params.day, "day"),
+  ]);
+  res.status(204).end();
 });
 
 // ---------- tasks (Level 10) ----------

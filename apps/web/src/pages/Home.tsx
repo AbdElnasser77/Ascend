@@ -1,4 +1,4 @@
-import { TIERS, evaluateJourney, levelFor, type DayRecord, type JourneyState } from "@ascend/shared";
+import { CHECK_IN_GRACE_HOURS, SECOND_CHANCE, TIERS, evaluateJourney, levelFor, type DayRecord, type JourneyState } from "@ascend/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GoalsList, HabitsList, LockedFeature, TasksList } from "../components/DayPlan";
 import { JourneyLine } from "../components/JourneyLine";
@@ -10,7 +10,8 @@ import { HabitTable } from "../components/HabitTable";
 import { GOAL_ICON_SET } from "../components/Icons";
 import { LifeLine } from "../components/LifeLine";
 import { StatsChart } from "../components/StatsChart";
-import { DayOneMoved, MissedYesterday, NoGoal, TodayCard } from "../components/TodayCard";
+import { HabitAlerts, type RedeemTarget, type Redeemable } from "../components/Redeem";
+import { DayOneMoved, NoGoal, TodayCard } from "../components/TodayCard";
 import { addDays, ageOn, daysBetween, formatLong, todayISO } from "../lib/dates";
 import type { Future } from "../lib/journey";
 import { useJourney } from "../lib/journey";
@@ -27,6 +28,7 @@ export function Home({ start, name }: { start: string; name: string }) {
   const [editing, setEditing] = useState(false);
   const [showLevels, setShowLevels] = useState(false);
   const [movedSeen, setMovedSeen] = useState(false);
+  const [redeeming, setRedeeming] = useState<RedeemTarget | null>(null);
   const [range, setRange] = useState<(typeof RANGES)[number]>(7);
   const todayRef = useRef<HTMLElement>(null);
   const mainGoal = goals.find((g) => g.main && !g.achievedAt);
@@ -62,13 +64,23 @@ export function Home({ start, name }: { start: string; name: string }) {
     };
   }, [series, effectiveRange]);
 
-  // ---- habits are checked off on the day; a missed yesterday can be repaired (never miss twice) ----
+  // ---- habits are checked off on the day, or until 4 AM the next morning ----
   const toggleHabit = actions.toggleHabit;
-  const yesterday = addDays(today, -1);
-  const missedOn = (day: string) =>
-    day < start ? [] : activeHabits(habits, day).filter((h) => !(log[day] ?? []).includes(h.id) && !(state.redeemed[day] ?? []).includes(h.id));
-  const missedYesterday = missedOn(yesterday);
-  const missedInARow = missedYesterday.length > 0 && missedOn(addDays(today, -2)).length > 0;
+  const graceDay = new Date().getHours() < CHECK_IN_GRACE_HOURS && addDays(today, -1) >= start ? addDays(today, -1) : null;
+
+  // missed days that can still be redeemed (never miss twice: two in a row break the habit)
+  const redeemable: Redeemable[] = [];
+  for (let back = SECOND_CHANCE.maxDaysBack; back >= 1; back--) {
+    const day = addDays(today, -back);
+    if (day < start || day === graceDay) continue;
+    for (const h of activeHabits(habits, day)) {
+      if (!(log[day] ?? []).includes(h.id) && !(state.redeemed[day] ?? []).includes(h.id)) redeemable.push({ habitId: h.id, day, habit: h });
+    }
+  }
+  const openRedeem = (t: RedeemTarget) => {
+    setRedeeming(t);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const todaysHabits = activeHabits(habits, today);
   const habitSlots = habitSlotsFor(unlocks.habitSlots, habits, start, startSlots);
@@ -95,15 +107,25 @@ export function Home({ start, name }: { start: string; name: string }) {
   const notice =
     data.dayOneMovedFrom && !movedSeen ? (
       <DayOneMoved onClose={() => setMovedSeen(true)} />
-    ) : missedYesterday.length > 0 ? (
-      <MissedYesterday
-        missed={missedYesterday}
-        doneToday={doneToday}
+    ) : (
+      <HabitAlerts
+        habits={todaysHabits}
+        progress={state.habits}
+        today={today}
+        redeemable={redeemable}
+        pending={data.pendingRedeems}
         chancesLeft={state.secondChancesLeft}
-        inARow={missedInARow}
-        onRepair={(id) => actions.redeem(id, yesterday)}
+        open={redeeming}
+        onOpen={setRedeeming}
+        onClose={() => setRedeeming(null)}
+        onStart={(t, reason, task, note) => {
+          actions.startRedeem(t.habitId, t.day, reason, task, note);
+          setRedeeming(null);
+        }}
+        onComplete={(t) => actions.completeRedeem(t.habitId, t.day)}
+        onCancel={(t) => actions.cancelRedeem(t.habitId, t.day)}
       />
-    ) : null;
+    );
 
   const nextSlotAt = levelFor((u) => u.habitSlots > habitSlots);
   const tasksAt = levelFor((u) => u.tasks) ?? 10;
@@ -134,7 +156,11 @@ export function Home({ start, name }: { start: string; name: string }) {
         log={log}
         redeemed={state.redeemed}
         progress={state.habits}
+        graceDay={graceDay}
+        redeemable={redeemable}
+        pending={data.pendingRedeems}
         onToggle={toggleHabit}
+        onRedeem={openRedeem}
       />
 
       {toast && (
@@ -161,12 +187,8 @@ export function Home({ start, name }: { start: string; name: string }) {
               checked={doneToday}
               redeemed={new Set(state.redeemed[today] ?? [])}
               progress={state.habits}
-              doneToday={doneToday}
-              secondChancesLeft={state.secondChancesLeft}
-              canRedeemDay={false}
               slots={{ used: todaysHabits.length, max: habitSlots, nextAt: nextSlotAt }}
               onToggle={toggleHabit}
-              onRedeem={() => {}}
               onAdd={addHabit}
               onRemove={removeHabit}
               onCycleIcon={cycleIcon}
@@ -343,7 +365,14 @@ function useProgressToast(state: JourneyState, habits: Habit[]) {
         next = { kind: "milestone", text: `“${name}” is ${ms.label.toLowerCase()}! +${ms.xp.toLocaleString()} XP` };
       }
     }
+    const broke = events.slice(seen).find((e) => e.type === "break");
+    if (!next && broke?.type === "break") {
+      const name = habits.find((h) => h.id === broke.habitId)?.name ?? "Habit";
+      const what = broke.from === broke.to ? "back to Day 0" : `${broke.from} → ${broke.to}`;
+      next = { kind: "break", text: `“${name}” broke: ${what}. −${broke.xp.toLocaleString()} XP` };
+    }
     if (!next && state.level > p.level) next = { kind: "level", text: `Level up! You reached Level ${state.level}` };
+    if (!next && state.level < p.level && p.date === day?.date) next = { kind: "down", text: `You dropped to Level ${state.level}` };
 
     prev.current = { level: state.level, tier: state.tier.level, events: events.length, date: day?.date };
     if (next) setToast({ ...next, level: state.level });

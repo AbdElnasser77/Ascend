@@ -2,7 +2,7 @@ import type { FutureTrait } from "@ascend/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, api } from "./api";
 import { todayISO } from "./dates";
-import { HABIT_ICONS, newId, type Goal, type GoalKind, type Habit, type HabitLog, type Redeem, type Task } from "./progress";
+import { HABIT_ICONS, newId, type Goal, type GoalKind, type Habit, type HabitLog, type PendingRedeem, type Redeem, type Task } from "./progress";
 
 /**
  * The signed-in user's journey. The database is the only copy:
@@ -20,6 +20,7 @@ export type JourneyData = {
   tasks: Task[];
   goals: Goal[];
   redeems: Redeem[];
+  pendingRedeems: PendingRedeem[];
   /** set once, when an untouched Day 1 was moved to today on load */
   dayOneMovedFrom?: string;
 };
@@ -111,8 +112,8 @@ function buildActions(
         }),
         () => api(`/habits/${id}`, { method: "DELETE" }),
       ),
-    toggleHabit(id: string) {
-      const day = today();
+    /** today, or yesterday during the grace hours after midnight */
+    toggleHabit(id: string, day = today()) {
       const checked = !(get().habitLog[day] ?? []).includes(id);
       change(
         (d) => {
@@ -122,10 +123,28 @@ function buildActions(
         () => api(`/habits/${id}/checks/${day}`, { method: checked ? "PUT" : "DELETE" }),
       );
     },
-    redeem: (habitId: string, day: string) =>
+    /** Second Chance, step 1: why the day was missed, and the task that redeems it */
+    startRedeem(habitId: string, day: string, reason: string, task: string, note?: string) {
+      const pending: PendingRedeem = { habitId, day, reason, task, startedOn: today(), ...(note && { note }) };
       change(
-        (d) => ({ ...d, redeems: [...d.redeems, { habitId, day, on: today() }] }),
-        () => api(`/habits/${habitId}/redeems`, { method: "POST", ...json({ day }) }),
+        (d) => ({ ...d, pendingRedeems: [...d.pendingRedeems.filter((p) => p.habitId !== habitId || p.day !== day), pending] }),
+        () => api(`/habits/${habitId}/redeems`, { method: "POST", ...json({ day, reason, task, note }) }),
+      );
+    },
+    /** Second Chance, step 2: the task is done, so the missed day is repaired */
+    completeRedeem: (habitId: string, day: string) =>
+      change(
+        (d) => ({
+          ...d,
+          pendingRedeems: d.pendingRedeems.filter((p) => p.habitId !== habitId || p.day !== day),
+          redeems: [...d.redeems, { habitId, day, on: today() }],
+        }),
+        () => api(`/habits/${habitId}/redeems/${day}/done`, { method: "POST" }),
+      ),
+    cancelRedeem: (habitId: string, day: string) =>
+      change(
+        (d) => ({ ...d, pendingRedeems: d.pendingRedeems.filter((p) => p.habitId !== habitId || p.day !== day) }),
+        () => api(`/habits/${habitId}/redeems/${day}`, { method: "DELETE" }),
       ),
 
     // ---- tasks ----

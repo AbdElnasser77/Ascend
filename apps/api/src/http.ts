@@ -55,6 +55,12 @@ const utcDay = (offsetHours: number) => new Date(Date.now() + offsetHours * 3_60
  * The user's "today". Days are local to the user, so the web sends its date in `X-Local-Date`.
  * It's only accepted if it's a real date somewhere on Earth right now (UTC-12 … UTC+14).
  */
+/** the user's local hour (0–23), for the check-in grace window after midnight */
+export function localHour(req: Request): number {
+  const h = Number(req.header("x-local-hour"));
+  return Number.isInteger(h) && h >= 0 && h <= 23 ? h : new Date().getUTCHours();
+}
+
 export function localToday(req: Request): string {
   const h = req.header("x-local-date");
   if (h && isDate(h) && h >= utcDay(-12) && h <= utcDay(14)) return h;

@@ -32,11 +32,18 @@ The module is pure TypeScript with no I/O. The web app runs it for instant feedb
    | Mastered | 155 of 180 days | +5,000 XP |
    | Lifelong | 313 of 365 days | +10,000 XP |
 
-5. **Second Chance repairs a missed habit day by doing the habit twice today.** It only works for days up to 2 days back. You get 1 a month from Level 10 and 2 a month from Level 30, so it can't become the norm.
-6. **History is the source of truth.** XP is never stored; it's recomputed from check-ins every time. That means the rules can be rebalanced and everyone's level recomputes fairly.
-7. **Levels never go down.** Momentum, the last 7 days, only dims or brightens the stage art.
-8. **Anti-gaming rules:**
-   - Habits can only be checked off on the day itself.
+5. **Habits have a live status, and two missed days in a row break them.**
+   - Status: Starting → Hatched → Forming → Established → Mastered → Lifelong, earned in order. Milestones only count days since the habit's last break.
+   - Missing one day is fine. Missing two in a row (not redeemed) breaks the habit: up to Forming it starts over, stronger habits drop one step.
+   - A break takes back the XP of every status lost, plus 25. Your level can fall, but never below the first level of the stage you've reached (a checkpoint). Stages are never lost.
+   - Evolution gates count habits that hold a status *now*.
+   - A break only becomes final 3 days after the second miss, once neither day can be redeemed. Until then the habit is "at risk".
+   - Habits can be checked off on the day, or until 4 AM the next morning.
+6. **Second Chance redeems a missed day.** Say why you missed it, take on a redemption task (by default: do the habit twice), and when the task is done the day is checked again. Up to 2 days back; 1 a month from Level 1, 2 from Level 10, 3 from Level 30.
+7. **History is the source of truth.** XP is never stored; it's recomputed from check-ins every time. That means the rules can be rebalanced and everyone's level recomputes fairly.
+8. **Momentum**, the last 7 days, dims or brightens the stage art.
+9. **Anti-gaming rules:**
+   - Habits can only be checked off on the day itself (or until 4 AM).
    - Goals must exist for 7 days before achieving them counts.
    - Only 2 goals a month earn XP.
    - Habit slots are limited by level.
@@ -63,14 +70,14 @@ Assumptions for each simulated user:
 - Up to 5 habits, adding a new one whenever a slot opens.
 - 3 tasks a day from Level 10.
 - One goal at a time, achieved about 40 days after it's set.
-- No Second Chance (a slightly harder case than real use).
+- Every habit done on its day with the given chance; a miss is redeemed the next day while Second Chances last.
 
 | User | Days a habit is done | Day each stage is reached | After 500 days |
 |---|---|---|---|
-| Committed | 93% | Level 10 on day 24. Caterpillar 24, Cocoon 61, Transformation 89, Emergence 143, Awakening 167, Ascension 192, Radiance 255, Transcendence 311, **Eternal Flight 365** | Level 100 |
-| Solid | 85% | Level 10 on day 46. Caterpillar 46, Cocoon 69, Transformation 110, Emergence 151, Awakening 182, Ascension 228, Radiance 288, Transcendence 338, **Eternal Flight 470** | Level 100 (about 15.5 months) |
-| Average | 72% | Level 10 on day 55. Caterpillar 55, Cocoon 124, Transformation 191 | Level 39 |
-| Casual | 50% | Level 10 on day 131. Caterpillar 131 | Level 19 |
+| Committed | 93% | Level 10 on day 24. Caterpillar 24, Cocoon 59, Transformation 100, Emergence 141, Awakening 161, Ascension 217, Radiance 264, Transcendence 333, **Eternal Flight 446** | Level 100 (5 breaks) |
+| Solid | 85% | Level 10 on day 36. Caterpillar 36, Cocoon 71, Transformation 112, Emergence 182, Awakening 244, Ascension 377, Radiance 399 | Level 79 (32 breaks) |
+| Average | 72% | Level 10 on day 55. Caterpillar 55, Cocoon 226, Transformation 274 | Level 39 (86 breaks) |
+| Casual | 50% | Never reaches Level 10 | Level 4 (140 breaks) |
 
 The simulation script is `scripts/simulate.ts`: `npx tsx packages/shared/scripts/simulate.ts 500`.
 When you change a number in `rules.ts`, rerun a simulation like this and update the table.

@@ -82,6 +82,7 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
       headers: {
         // days are the user's local calendar days; the API validates this
         "x-local-date": todayISO(),
+        "x-local-hour": String(new Date().getHours()),
         ...(init.body ? { "content-type": "application/json" } : {}),
         ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
         ...init.headers,

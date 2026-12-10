@@ -2,6 +2,7 @@ import { Lock, LockOpen } from "lucide-react";
 import {
   HABIT_MILESTONES,
   SECOND_CHANCE,
+  BREAK,
   TIERS,
   UNLOCK_STEPS,
   XP,
@@ -283,9 +284,16 @@ export function LevelsModal({ state, onClose }: { state: JourneyState; onClose: 
               <span>+{XP.perfectDay} XP when everything planned is done, from Day 2</span>
             </div>
             <div>
+              <b>Breaking a habit</b>
+              <span>
+                Miss {BREAK.missesInARow} days in a row and the habit breaks: up to Forming it starts over, stronger habits drop one step. You
+                lose the XP of every step lost (plus {BREAK.penalty}), and your level can fall, but never below your stage.
+              </span>
+            </div>
+            <div>
               <b>Second Chance</b>
               <span>
-                Missed a habit? Do it twice today to repair a day up to {SECOND_CHANCE.maxDaysBack} days back. Limited each month.
+                Missed a day? Say why, take on a redemption task, and once it’s done the day is checked again. Up to {SECOND_CHANCE.maxDaysBack} days back, limited each month.
               </span>
             </div>
           </div>

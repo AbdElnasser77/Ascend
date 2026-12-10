@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { evaluateJourney, type JourneyInput } from "./engine";
-import { XP, habitXp, levelFromXp, xpToReach } from "./rules";
+import { BREAK, HABIT_MILESTONES, XP, habitXp, levelFromXp, xpToReach } from "./rules";
+import { breakCost } from "./engine";
 
 const plus = (iso: string, n: number) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const START = "2026-01-01";
@@ -77,7 +78,7 @@ test("never miss twice: a Second Chance is there from Day 1", () => {
   assert.equal(s.secondChancesLeft, 0);
 });
 
-test("Second Chance repairs a missed day only when the habit is done the day you redeem", () => {
+test("Second Chance repairs a missed day when its redemption task is done", () => {
   const missed = 20;
   const base = journey(22, (i) => i !== missed);
   const day = plus(START, missed);
@@ -88,11 +89,9 @@ test("Second Chance repairs a missed day only when the habit is done the day you
   assert.equal(ok.habits.h.streak, 22);
   assert.equal(ok.secondChancesLeft, ok.unlocks.secondChances - 1);
 
-  // not done on the redeem day → rejected
-  const log = { ...base.habitLog };
-  delete log[on];
-  const rejected = evaluateJourney({ ...base, habitLog: log, redeems: [{ habitId: "h", day, on }] });
-  assert.equal(rejected.redeemed[day], undefined);
+  // more than 2 days back → rejected
+  const late = evaluateJourney({ ...base, redeems: [{ habitId: "h", day, on: plus(START, missed + 3) }] });
+  assert.equal(late.redeemed[day], undefined);
 });
 
 test("Second Chance is limited per month and to 2 days back", () => {
@@ -135,8 +134,57 @@ test("tasks are capped per day", () => {
   assert.equal(s.days[0].xp, XP.tasksPerDayCap * XP.task);
 });
 
-test("levels never go down", () => {
-  const s = evaluateJourney(journey(60, (i) => i < 20));
+test("one missed day doesn't break a habit", () => {
+  const s = evaluateJourney(journey(30, (i) => i % 2 === 0 || i < 10));
+  // misses on odd days from day 11: never two in a row
+  assert.equal(s.days.flatMap((d) => d.events).filter((e) => e.type === "break").length, 0);
+});
+
+test("two missed days in a row break a habit once they can't be redeemed, and take its XP", () => {
+  // 25 days done (Hatched + Forming), then days 25 and 26 missed, then done again
+  const s = evaluateJourney(journey(40, (i) => i !== 25 && i !== 26));
+  const breaks = s.days.flatMap((d) => d.events).filter((e) => e.type === "break");
+  assert.equal(breaks.length, 1);
+  const b = breaks[0];
+  assert.ok(b.type === "break");
+  assert.equal(b.from, "Forming");
+  assert.equal(b.to, "Starting");
+  assert.equal(b.xp, BREAK.penalty + HABIT_MILESTONES[0].xp + HABIT_MILESTONES[1].xp);
+  // final only after the redemption window: second miss (day 26) + finalAfterDays
+  const brokeOn = s.days.findIndex((d) => d.events.some((e) => e.type === "break"));
+  assert.equal(brokeOn, 26 + BREAK.finalAfterDays);
+  // climbing again counts only days after the break: 13 days since → Hatched again, not Forming
+  assert.equal(s.habits.h.statusLabel, "Hatched");
+});
+
+test("a strong habit drops one status instead of starting over", () => {
+  assert.deepEqual(breakCost(3), { to: 2, xp: BREAK.penalty + HABIT_MILESTONES[2].xp });
+  assert.deepEqual(breakCost(2), { to: 0, xp: BREAK.penalty + HABIT_MILESTONES[0].xp + HABIT_MILESTONES[1].xp });
+});
+
+test("before the break is final the habit is at risk", () => {
+  // done for 10 days, then yesterday and the day before missed; today open
+  const s = evaluateJourney(journey(13, (i) => i < 10));
+  const risk = s.habits.h.atRisk;
+  assert.ok(risk);
+  assert.deepEqual(risk.missed, [plus(START, 10), plus(START, 11)]);
+  assert.equal(risk.breaksOn, plus(START, 11 + BREAK.finalAfterDays));
+  assert.equal(risk.from, "Hatched");
+});
+
+test("redeeming a missed day prevents the break", () => {
+  const base = journey(40, (i) => i !== 25 && i !== 26);
+  const s = evaluateJourney({ ...base, redeems: [{ habitId: "h", day: plus(START, 26), on: plus(START, 27) }] });
+  assert.equal(s.days.flatMap((d) => d.events).filter((e) => e.type === "break").length, 0);
+  assert.deepEqual(s.redeemed[plus(START, 26)], ["h"]);
+});
+
+test("breaks can take levels away, but never below the stage checkpoint", () => {
+  // Caterpillar reached, then the habit is dropped for good
+  const s = evaluateJourney(journey(110, (i) => i < 50));
   const levels = s.days.map((d) => d.level);
-  assert.ok(levels.every((l, i) => i === 0 || l >= levels[i - 1]));
+  assert.ok(s.days.some((d) => d.events.some((e) => e.type === "break")));
+  assert.equal(s.tier.name, "Caterpillar");
+  assert.ok(s.level >= s.checkpoint && s.checkpoint === 10, `level ${s.level}, checkpoint ${s.checkpoint}`);
+  assert.ok(Math.min(...levels.slice(levels.indexOf(10))) >= 10);
 });

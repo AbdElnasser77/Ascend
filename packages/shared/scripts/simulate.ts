@@ -25,6 +25,15 @@ function sim(rate: number, days: number, seed = 7) {
     while (input.habits.filter((h) => !h.archivedAt).length < Math.min(slots, 5)) input.habits.push({ id: "h" + input.habits.length, createdAt: date });
     const done = input.habits.filter(() => r() < rate).map((h) => h.id);
     if (done.length) input.habitLog[date] = done;
+    // redeem yesterday's miss when a Second Chance is left (the redemption task is done today)
+    if (d > 0) {
+      const y = plus(d - 1);
+      for (const h of input.habits) {
+        if (h.archivedAt || h.createdAt > y || (input.habitLog[y] ?? []).includes(h.id)) continue;
+        const left = s.secondChancesLeft - input.redeems.filter((r) => r.on === date).length;
+        if (left > 0) input.redeems.push({ habitId: h.id, day: y, on: date });
+      }
+    }
     if (s.unlocks.tasks) for (let t = 0; t < 3; t++) input.tasks.push({ date, done: r() < rate });
     if (s.unlocks.goals) {
       if (!goalOpen) {
@@ -40,12 +49,13 @@ function sim(rate: number, days: number, seed = 7) {
     for (const L of [2, 3, 5, 10]) if (s.level >= L && levelAt[L] === undefined) levelAt[L] = d + 1;
   }
   const s = evaluateJourney(input);
-  return { level: s.level, xpLevel: s.xpLevel, xp: s.xp, reached, levelAt };
+  const breaks = s.days.flatMap((x) => x.events).filter((e) => e.type === "break").length;
+  return { breaks, level: s.level, xpLevel: s.xpLevel, xp: s.xp, reached, levelAt };
 }
 
 const DAYS = Number(process.argv[2] ?? 450);
 for (const [name, rate] of [["Committed", 0.93], ["Solid", 0.85], ["Average", 0.72], ["Casual", 0.5]] as const) {
   const out = sim(rate, DAYS);
   const stages = Object.entries(out.reached).filter(([n]) => n !== "Egg").map(([n, d]) => `${n} ${d}`).join(", ");
-  console.log(`${name} (${rate}): L2 d${out.levelAt[2]} L3 d${out.levelAt[3]} L5 d${out.levelAt[5]} L10 d${out.levelAt[10] ?? "-"} | ${stages} | end L${out.level} (xp L${out.xpLevel}, ${out.xp} XP)`);
+  console.log(`${name} (${rate}): L2 d${out.levelAt[2]} L3 d${out.levelAt[3]} L5 d${out.levelAt[5]} L10 d${out.levelAt[10] ?? "-"} | ${stages} | ${out.breaks} breaks | end L${out.level} (xp L${out.xpLevel}, ${out.xp} XP)`);
 }

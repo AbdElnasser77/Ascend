@@ -10,8 +10,11 @@
  * - XP moves you through the levels inside a stage. Crossing into the next stage
  *   needs proof of change (a "gate"), e.g. a habit kept 7 days in a row.
  *   Extra XP isn't lost while a gate is closed: it's banked and counts the moment you pass.
- * - Missing a day happens. A limited "Second Chance" lets you repair one, but only by
- *   doing the habit twice, and only once or twice a month so it never becomes the norm.
+ * - Missing one day happens. Missing two in a row breaks the habit: it loses its status
+ *   (a young habit starts over, a strong one drops a step) and you lose the XP that status gave you.
+ *   Your level can fall with it, but never below the first level of the stage you've reached.
+ * - A missed day can be redeemed: say why you missed it and complete a redemption task.
+ *   Limited per month (Second Chance), so it never becomes the norm.
  */
 
 export const MAX_LEVEL = 100;
@@ -42,7 +45,7 @@ export const XP = {
  * Habit milestones. Each one is judged on a rolling window: "done on `need` of the last `window` days".
  * After the first week the standard is "6 days a week" (~86%): missing a day now and then doesn't stop
  * a habit forming (Lally et al., 2009: about 66 days on average), but skipping often does.
- * Each milestone pays out once per habit, ever.
+ * Milestones are a habit's status: they are earned in order, and lost again (with their XP) when the habit breaks.
  */
 export const HABIT_MILESTONES = [
   { key: "hatched", label: "Hatched", window: 7, need: 7, xp: 50, describe: "7 days in a row" },
@@ -61,6 +64,38 @@ export const SECOND_CHANCE = {
   /** the missed day must be 1 or 2 days before the day you make it up */
   maxDaysBack: 2,
 } as const;
+
+/** a day's habits can still be checked off until this hour the next morning */
+export const CHECK_IN_GRACE_HOURS = 4;
+
+export const BREAK = {
+  /** this many missed days in a row (not redeemed) break a habit */
+  missesInARow: 2,
+  /** statuses up to this one (Forming) start over from scratch when they break; stronger ones drop one step */
+  fragileUpTo: 2,
+  /** every break costs at least this much, on top of the XP of the statuses lost */
+  penalty: 25,
+  /**
+   * A missed day can be redeemed for up to `maxDaysBack` days, so a break only becomes final this many days
+   * after the second missed day. Until then the habit is "at risk".
+   */
+  finalAfterDays: SECOND_CHANCE.maxDaysBack + 1,
+} as const;
+
+/** why a day was missed, asked when redeeming it */
+export const MISS_REASONS = [
+  { key: "sick", label: "Sick or hurt" },
+  { key: "travel", label: "Travelling" },
+  { key: "work", label: "Work or study" },
+  { key: "family", label: "Family" },
+  { key: "forgot", label: "Forgot" },
+  { key: "energy", label: "Low energy" },
+  { key: "other", label: "Something else" },
+] as const;
+export type MissReason = (typeof MISS_REASONS)[number]["key"];
+
+/** Starting, then one status per milestone: 0 = Starting, 1 = Hatched … 5 = Lifelong */
+export const HABIT_STATUS_LABELS = ["Starting", "Hatched", "Forming", "Established", "Mastered", "Lifelong"] as const;
 
 /**
  * Total XP needed to reach a level: 10 · (L−1)².
