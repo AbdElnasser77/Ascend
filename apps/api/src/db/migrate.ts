@@ -148,6 +148,37 @@ const MIGRATIONS: { id: string; sql: string }[] = [
       ALTER TABLE habit_redeems ALTER COLUMN started_on SET NOT NULL;
     `,
   },
+  {
+    // The planner: notes (optionally on a day and time) and a free-text log per day. Nothing here touches XP.
+    id: "006_planner",
+    sql: `
+      CREATE TABLE notes (
+        id         uuid PRIMARY KEY,
+        user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        title      text NOT NULL DEFAULT '' CHECK (length(title) <= 120),
+        body       text NOT NULL DEFAULT '' CHECK (length(body) <= 20000),
+        checklist  jsonb NOT NULL DEFAULT '[]'::jsonb,
+        color      text NOT NULL DEFAULT 'none' CHECK (color IN ('none', 'violet', 'blue', 'green', 'amber', 'rose')),
+        tags       text[] NOT NULL DEFAULT '{}',
+        pinned     boolean NOT NULL DEFAULT false,
+        day        date,
+        time       text CHECK (time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+        done       boolean NOT NULL DEFAULT false,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX notes_user_idx ON notes (user_id, updated_at DESC);
+
+      CREATE TABLE day_logs (
+        user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        day        date NOT NULL,
+        body       text NOT NULL DEFAULT '' CHECK (length(body) <= 5000),
+        mood       smallint CHECK (mood BETWEEN 1 AND 5),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, day)
+      );
+    `,
+  },
 ];
 
 export async function migrate() {

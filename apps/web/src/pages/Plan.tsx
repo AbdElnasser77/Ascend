@@ -1,19 +1,125 @@
 import { TIERS, evaluateJourney, levelFor } from "@ascend/shared";
-import { Check, Lock, PenLine, Plus, Target, Trash2, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { CalendarDays, Check, Lock, NotebookPen, PenLine, Plus, Sprout, StickyNote, Target, Trash2, X } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import { FutureSection } from "../components/FutureYou";
+import { CalendarView } from "../components/planner/Calendar";
+import { LogView } from "../components/planner/Log";
+import { NoteEditor } from "../components/planner/NoteEditor";
+import { NotesView } from "../components/planner/Notes";
 import { GOAL_ICON_SET, HABIT_ICON_SET, HabitIcon } from "../components/Icons";
 import { addDays, ageOn, formatLong, todayISO } from "../lib/dates";
 import { useJourney } from "../lib/journey";
+import { planner, usePlanner, type Note } from "../lib/planner";
 import { activeHabits, habitSlotsFor, type Habit } from "../lib/progress";
 
 const stageAt = (lvl: number) => [...TIERS].reverse().find((t) => t.level <= lvl)!.name;
+
+type Tab = "calendar" | "notes" | "log" | "setup";
+const TABS: { id: Tab; label: string; icon: typeof CalendarDays }[] = [
+  { id: "calendar", label: "Calendar", icon: CalendarDays },
+  { id: "notes", label: "Notes", icon: StickyNote },
+  { id: "log", label: "Log", icon: NotebookPen },
+  { id: "setup", label: "Habits & goal", icon: Sprout },
+];
+const savedTab = (): Tab => {
+  const t = sessionStorage.getItem("plan-tab");
+  return TABS.some((x) => x.id === t) ? (t as Tab) : "calendar";
+};
+
+/**
+ * One place to plan: a calendar, notes and a daily log (none of it touches XP),
+ * plus the habits, tasks and goal your journey runs on.
+ */
+export function Plan({ start }: { start: string }) {
+  const today = todayISO();
+  const { data } = useJourney();
+  const p = usePlanner();
+  const [tab, setTabState] = useState<Tab>(savedTab);
+  const setTab = (t: Tab) => {
+    sessionStorage.setItem("plan-tab", t);
+    setTabState(t);
+  };
+  const [selected, setSelected] = useState(today);
+  const [editing, setEditing] = useState<Note | null>(null);
+  const close = useCallback(() => setEditing(null), []);
+  const allTags = useMemo(() => [...new Set(p.notes.flatMap((n) => n.tags))].sort(), [p.notes]);
+
+  return (
+    <div className="plan-page">
+      <header className="page-header">
+        <p className="eyebrow">Your plan</p>
+        <h1>
+          Plan anything.
+          <br />
+          <span className="gradient-text">All in one place.</span>
+        </h1>
+        <p className="muted">Your calendar, notes and a daily log. Planning here is just for you, it never changes your XP.</p>
+      </header>
+
+      <div className="plan-tabs" role="tablist" aria-label="Plan">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+            <Icon size={16} aria-hidden="true" />
+            <span>{label}</span>
+            {id === "notes" && p.notes.length > 0 && <b>{p.notes.length}</b>}
+          </button>
+        ))}
+      </div>
+
+      <div key={tab} className="plan-panel" role="tabpanel">
+        {tab === "setup" ? (
+          <Setup start={start} />
+        ) : p.status === "loading" ? (
+          <div className="planner-loading" aria-label="Loading">
+            <span />
+            <span />
+            <span />
+          </div>
+        ) : p.status === "error" ? (
+          <p className="empty">Couldn't load your planner: {p.error}. Refresh the page to try again.</p>
+        ) : tab === "calendar" ? (
+          <CalendarView
+            notes={p.notes}
+            logs={p.logs}
+            tasks={data.tasks}
+            today={today}
+            start={start}
+            selected={selected}
+            onSelect={setSelected}
+            onOpen={setEditing}
+          />
+        ) : tab === "notes" ? (
+          <NotesView notes={p.notes} today={today} onOpen={setEditing} />
+        ) : (
+          <LogView
+            logs={p.logs}
+            today={today}
+            onPickDay={(d) => {
+              setSelected(d);
+              setTab("calendar");
+            }}
+          />
+        )}
+      </div>
+
+      {editing && <NoteEditor key={editing.id} note={editing} allTags={allTags} onClose={close} />}
+      {p.status === "ready" && p.error && (
+        <div className="save-error" role="alert">
+          <span>{p.error}</span>
+          <button type="button" onClick={planner.dismissError} aria-label="Dismiss">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * Manage what you're working on: edit or remove habits, tasks and your goal.
  * Adding still follows the level limits (habit slots, tasks from Level 10).
  */
-export function Plan({ start }: { start: string }) {
+function Setup({ start }: { start: string }) {
   const today = todayISO();
   const { data, actions } = useJourney();
   const { habits, tasks, goals, redeems, habitLog: log } = data;
@@ -52,16 +158,8 @@ export function Plan({ start }: { start: string }) {
   const GoalIcon = mainGoal?.kind ? GOAL_ICON_SET[mainGoal.kind] : Target;
 
   return (
-    <div className="plan-page">
-      <header className="page-header">
-        <p className="eyebrow">Your plan</p>
-        <h1>
-          Shape your plan.
-          <br />
-          <span className="gradient-text">Edit anything, any time.</span>
-        </h1>
-        <p className="muted">Changes apply from today. Your past days and streak history stay as they were.</p>
-      </header>
+    <div className="plan-setup">
+      <p className="muted plan-setup-note">Changes apply from today. Your past days and streak history stay as they were.</p>
 
       {/* ---- future you ---- */}
       <section className="card plan-section">

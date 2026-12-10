@@ -7,6 +7,7 @@ import { env } from "./env.js";
 import { HttpError } from "./http.js";
 import { authRouter } from "./routes/auth.js";
 import { journeyRouter } from "./routes/journey.js";
+import { plannerRouter } from "./routes/planner.js";
 
 const app = express();
 
@@ -25,6 +26,7 @@ app.get("/api/health", async (_req, res) => {
 
 app.use("/api/auth", authRouter);
 app.use("/api", journeyRouter);
+app.use("/api", plannerRouter);
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });

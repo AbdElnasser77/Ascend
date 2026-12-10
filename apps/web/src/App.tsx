@@ -5,6 +5,7 @@ import { LaunchLoader } from "./components/LaunchLoader";
 import { Sidebar } from "./components/Sidebar";
 import { Backdrop } from "./components/ui/Backdrop";
 import { onSessionChange, restoreSession, signOut, type User } from "./lib/api";
+import { resetPlanner } from "./lib/planner";
 import { todayISO } from "./lib/dates";
 import { JourneyProvider, useJourney } from "./lib/journey";
 import { page } from "./lib/page";
@@ -48,6 +49,11 @@ export function App() {
       off();
     };
   }, []);
+
+  // the planner keeps its notes in memory between tabs; forget them when the account signs out
+  useEffect(() => {
+    if (auth.status === "out") resetPlanner();
+  }, [auth.status]);
 
   const leave = useCallback(async () => {
     await signOut();
